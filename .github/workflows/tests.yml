@@ -28,6 +28,8 @@ jobs:
             language: python
           - service: valuation-reserve-service
             language: python
+          - service: claims-ui
+            language: python
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -112,6 +114,7 @@ jobs:
         service:
           - risk-scoring-service
           - valuation-reserve-service
+          - claims-ui
     defaults:
       run:
         working-directory: ${{ matrix.service }}
@@ -200,6 +203,7 @@ jobs:
         service:
           - risk-scoring-service
           - valuation-reserve-service
+          - claims-ui
     defaults:
       run:
         working-directory: ${{ matrix.service }}
@@ -235,6 +239,7 @@ jobs:
           - claims-orchestrator
           - risk-scoring-service
           - valuation-reserve-service
+          - claims-ui
     steps:
       - name: Check out repository
         uses: actions/checkout@v4

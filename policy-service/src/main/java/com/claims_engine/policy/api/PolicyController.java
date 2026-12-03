@@ -4,6 +4,8 @@ import com.claims_engine.policy.domain.PolicyDocument;
 import com.claims_engine.policy.domain.PolicyRepository;
 import jakarta.validation.Valid;
 import java.util.NoSuchElementException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -17,6 +19,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/policies")
 public class PolicyController {
 
+    private static final Logger LOGGER = LoggerFactory.getLogger(PolicyController.class);
+
     private final PolicyRepository policyRepository;
 
     public PolicyController(PolicyRepository policyRepository) {
@@ -25,6 +29,7 @@ public class PolicyController {
 
     @PostMapping
     public ResponseEntity<PolicyResponse> createOrUpdatePolicy(@Valid @RequestBody CreatePolicyRequest request) {
+        LOGGER.info("Received request to create or update policyId={}", request.policyId());
         PolicyDocument doc = policyRepository.findById(request.policyId()).orElseGet(PolicyDocument::new);
         doc.setPolicyId(request.policyId());
         doc.setPolicyholderId(request.policyholderId());
@@ -37,11 +42,13 @@ public class PolicyController {
         doc.setCoPayRatio(request.coPayRatio());
 
         PolicyDocument saved = policyRepository.save(doc);
+        LOGGER.info("Saved policyId={} with status={}", saved.getPolicyId(), saved.getStatus());
         return ResponseEntity.status(HttpStatus.CREATED).body(PolicyResponse.from(saved));
     }
 
     @GetMapping("/{policyId}")
     public ResponseEntity<PolicyResponse> getPolicy(@PathVariable String policyId) {
+        LOGGER.info("Fetching policyId={}", policyId);
         return policyRepository.findById(policyId)
                 .map(doc -> ResponseEntity.ok(PolicyResponse.from(doc)))
                 .orElseThrow(() -> new NoSuchElementException("Policy not found: " + policyId));

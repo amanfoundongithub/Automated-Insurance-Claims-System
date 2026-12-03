@@ -74,6 +74,7 @@ require_command bash
 
 RISK_PYTHON="$(python_for_service risk-scoring-service)"
 VALUATION_PYTHON="$(python_for_service valuation-reserve-service)"
+UI_PYTHON="$(python_for_service claims-ui)"
 
 trap cleanup EXIT
 trap 'exit 130' INT
@@ -86,6 +87,8 @@ start_service risk-scoring-service \
     "$RISK_PYTHON" -m uvicorn app.main:app --host 0.0.0.0 --port 8084
 start_service valuation-reserve-service \
     "$VALUATION_PYTHON" -m uvicorn app.main:app --host 0.0.0.0 --port 8085
+start_service claims-ui \
+    "$UI_PYTHON" -m uvicorn app.main:app --host 0.0.0.0 --port 8090
 start_service settlement-payout-service ./gradlew --no-daemon bootRun
 start_service claims-orchestrator ./gradlew --no-daemon bootRun
 start_service policy-service ./gradlew --no-daemon bootRun

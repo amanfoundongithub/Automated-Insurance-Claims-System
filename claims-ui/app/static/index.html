@@ -243,6 +243,79 @@
   #log div { white-space: pre-wrap; overflow-wrap: anywhere; } #log time { color: var(--muted); margin-right: 10px; }
   #log .ok { color: var(--ok); } #log .err { color: var(--bad); }
 
+  /* ---------- health indicator + dialog ---------- */
+  .health-summary { height: auto; font-weight: 400; cursor: pointer; gap: 7px; transition: border-color .15s, background .15s; }
+  .health-summary:hover { border-color: var(--border); background: var(--surface-2); }
+  .health-summary.bad { color: var(--bad); border-color: rgba(251,113,133,.45); background: rgba(251,113,133,.1); animation: attn 2.4s ease-in-out infinite; }
+  .health-summary.bad b { color: var(--bad); }
+  .pill:not(.UP):not(.DOWN) .dot { background: var(--warn); }
+
+  dialog { padding: 0; width: min(580px, calc(100vw - 32px)); max-height: calc(100vh - 48px); color: var(--text); overflow: hidden;
+    background: linear-gradient(180deg, var(--surface), #0f1630); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 30px 80px -20px rgba(0,0,0,.85); }
+  dialog[open] { display: flex; flex-direction: column; animation: fadeUp .25s cubic-bezier(.2,.7,.2,1); }
+  dialog::backdrop { background: rgba(5,8,18,.68); backdrop-filter: blur(3px); }
+  .dlg-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 18px 20px 0; }
+  .dlg-head h2 { margin: 0; font-size: 16px; font-weight: 650; letter-spacing: -.01em; }
+  .dlg-head p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+  .dlg-body { padding: 16px 20px; overflow: auto; display: grid; gap: 12px; }
+  .dlg-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px 16px; border-top: 1px solid var(--border-soft); font-size: 12px; color: var(--muted); }
+  .svc-summary { display: flex; align-items: center; gap: 10px; padding: 11px 14px; border-radius: 11px; font-weight: 600; color: var(--tone);
+    background: color-mix(in srgb, var(--tone) 10%, transparent); border: 1px solid color-mix(in srgb, var(--tone) 35%, transparent); }
+  .svc-summary span { font-weight: 400; color: var(--text-2); font-size: 12.5px; }
+  .svc-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  .svc { padding: 11px 14px; border-radius: 11px; background: rgba(23,32,65,.55); border: 1px solid var(--border-soft); }
+  .svc.DOWN { border-color: rgba(251,113,133,.4); background: rgba(251,113,133,.06); }
+  .svc-row { display: flex; align-items: center; gap: 12px; }
+  .svc-row .name { flex: 1; min-width: 0; }
+  .svc-row .name b { display: block; font-weight: 600; }
+  .svc-row .name small { color: var(--muted); font-size: 11.5px; }
+  .svc-row .lat { font: 12px var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+  .svc-row .lat.slow { color: var(--warn); }
+  .svc .dot { width: 9px; height: 9px; }
+  .svc.UP .dot { background: var(--ok); box-shadow: 0 0 0 3px rgba(52,211,153,.18); }
+  .svc.DOWN .dot { background: var(--bad); box-shadow: 0 0 0 3px rgba(251,113,133,.18); }
+  .svc:not(.UP):not(.DOWN) .dot { background: var(--warn); }
+  .svc-note { margin: 8px 0 0 21px; font-size: 12.5px; color: var(--text-2); }
+  .svc-note.bad { color: var(--bad); }
+  .svc-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0 21px; }
+
+  /* ---------- review dossier ---------- */
+  details.dossier { margin: 16px 18px 0; border-radius: 12px; background: rgba(23,32,65,.45); border: 1px solid var(--border-soft); }
+  details.dossier.review { border-color: rgba(251,191,36,.4); background: rgba(251,191,36,.045); }
+  details.dossier > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 16px; }
+  details.dossier > summary::-webkit-details-marker { display: none; }
+  details.dossier > summary svg { color: var(--muted); transition: transform .15s; flex: none; }
+  details.dossier[open] > summary svg { transform: rotate(180deg); }
+  .dos-title { font-weight: 650; font-size: 13.5px; }
+  .dos-title small { display: block; font-weight: 400; font-size: 12px; color: var(--muted); }
+  .dos-inner { display: grid; gap: 20px; padding: 2px 16px 18px; }
+  .dos-lead { margin: 0; padding: 10px 12px; border-radius: 9px; font-size: 13px; color: var(--text-2); background: var(--bg); border: 1px solid var(--border-soft); }
+  .dos-lead b { color: var(--text); }
+  .dos-sec h4 { margin: 0 0 10px; font-size: 11.5px; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .flag-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  .flag { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 10px; padding: 9px 12px; border-radius: 9px; background: var(--bg); border: 1px solid var(--border-soft);
+    border-left: 3px solid var(--tone, var(--warn)); }
+  .flag b { font-weight: 600; font-size: 13px; } .flag span { grid-column: 1 / -1; font-size: 12.5px; color: var(--text-2); }
+  .flag code { font: 10.5px var(--mono); color: var(--muted); align-self: center; justify-self: end; grid-column: 2; grid-row: 1; }
+  .build { display: grid; gap: 8px; }
+  .build-row { display: grid; grid-template-columns: minmax(120px, 190px) minmax(0, 1fr) 44px; align-items: center; gap: 12px; font-size: 12.5px; }
+  .build-row .lbl { color: var(--text-2); } .build-row .pts { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+  .build-row .pts.zero { color: var(--muted); font-weight: 400; }
+  .build-row .meter { margin: 0; }
+  .build-row.total { padding-top: 8px; border-top: 1px dashed var(--border); font-weight: 650; }
+  .stack { display: flex; height: 12px; border-radius: 99px; overflow: hidden; background: var(--surface-3); gap: 2px; margin-bottom: 12px; }
+  .stack i { display: block; height: 100%; min-width: 3px; background: var(--c); }
+  .rrows { display: grid; gap: 7px; }
+  .rrow { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; font-size: 12.5px; }
+  .rrow .sw { width: 10px; height: 10px; border-radius: 3px; background: var(--c); }
+  .rrow .lbl { color: var(--text-2); } .rrow .amt { font-variant-numeric: tabular-nums; font-weight: 600; }
+  .rrow.total { padding-top: 8px; border-top: 1px dashed var(--border); font-weight: 650; }
+  .rrow.total .lbl { color: var(--text); }
+  .rrow.total .sw { background: none; }
+  .fact .sub { display: block; margin-top: 2px; font-size: 11.5px; color: var(--muted); font-weight: 400; }
+  .s0 { --c: var(--accent); } .s1 { --c: var(--accent-2); } .s2 { --c: var(--info); } .s3 { --c: var(--warn); } .s4 { --c: var(--ok); } .s5 { --c: var(--muted); }
+  @media (max-width: 560px) { .build-row { grid-template-columns: 1fr 44px; } .build-row .meter { grid-column: 1 / -1; grid-row: 2; } }
+
   /* ---------- motion ---------- */
   @keyframes fadeUp { from { opacity: 0; transform: translateY(16px); } }
   @keyframes slideIn { from { opacity: 0; transform: translateX(-20px); } }
@@ -322,7 +395,7 @@
     <div><h1>Claims Console</h1><p>Event-driven claim lifecycle</p></div>
   </div>
   <div class="health">
-    <span class="health-summary" id="health-summary">Checking services…</span>
+    <button type="button" class="health-summary" id="health-summary" aria-haspopup="dialog">Checking services…</button>
     <div class="pills" id="status" aria-label="Service health"></div>
   </div>
 </header>
@@ -397,6 +470,17 @@
 </main>
 <div id="toasts" aria-live="assertive"></div>
 
+<dialog id="health-dialog" aria-labelledby="health-title">
+  <div class="dlg-head">
+    <div><h2 id="health-title">Service health</h2><p>Live status of every service in the claim pipeline</p></div>
+    <button type="button" class="btn-icon" id="health-close" aria-label="Close">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+  <div class="dlg-body" id="health-body"></div>
+  <div class="dlg-foot"><span id="health-checked"></span><button type="button" class="btn-ghost btn-sm" id="health-refresh">Refresh now</button></div>
+</dialog>
+
 <script>
 const STEPS = [
   ["Submitted", ["SUBMITTED", "POLICY_VALIDATION_PENDING"]],
@@ -420,6 +504,7 @@ let pollTimer = null;
 let lastSignature = "";
 let auditOpen = new Set();
 let auditTouched = false;
+let dossierOpen = null;
 let logLines = 0;
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 let currentClaim = null;
@@ -443,8 +528,8 @@ const icon = (name) => { const s = el("span", { style: "display:inline-grid" });
 
 const humanize = (s) => (s ? s.charAt(0) + s.slice(1).toLowerCase().replaceAll("_", " ") : "");
 function tone(status) {
-  if (["APPROVED", "SETTLED", "LOW", "POLICY_VALIDATED", "VALUATION_COMPLETED", "RISK_SCORED"].includes(status)) return "ok";
-  if (["REJECTED", "POLICY_REJECTED", "FAILED", "HIGH"].includes(status)) return "bad";
+  if (["APPROVED", "SETTLED", "LOW", "UP", "POLICY_VALIDATED", "VALUATION_COMPLETED", "RISK_SCORED"].includes(status)) return "ok";
+  if (["REJECTED", "POLICY_REJECTED", "FAILED", "HIGH", "DOWN"].includes(status)) return "bad";
   if (["PENDING_MANUAL_REVIEW", "MEDIUM"].includes(status)) return "warn";
   return "info";
 }
@@ -532,19 +617,111 @@ function setBusy(button, busy) {
 
 const uid = () => crypto.randomUUID().replaceAll("-", "");
 
-async function refreshStatus() {
-  try {
-    const data = await (await fetch("/api/status")).json();
-    const entries = Object.entries(data);
-    const up = entries.filter(([, s]) => s === "UP").length;
-    $("status").replaceChildren(...entries.map(([name, state]) =>
-      el("span", { class: `pill ${state}`, title: `${name}: ${state}` }, el("span", { class: "dot" }), name)));
-    $("health-summary").replaceChildren(el("b", {}, `${up}/${entries.length}`), " services healthy");
-  } catch {
+const SERVICES = {
+  ingestion: ["Claims ingestion", "Accepts new claim submissions", "New claims cannot be submitted."],
+  orchestrator: ["Orchestrator", "Drives and tracks the claim lifecycle", "Claims will not advance and cannot be tracked."],
+  policy: ["Policy", "Stores policies and validates coverage", "Policies cannot be saved and claims cannot be validated."],
+  risk: ["Risk scoring", "Actuarial risk score and review evidence", "Claims will stall before risk scoring, so no review evidence is produced."],
+  valuation: ["Valuation & reserve", "Payout estimate and reserve build-up", "Claims will stall before valuation, so no reserve is estimated."],
+  settlement: ["Settlement & payout", "Pays out approved claims", "Approved claims cannot be paid out."],
+};
+const serviceLabel = (name) => (SERVICES[name] ? SERVICES[name][0] : humanize(name));
+let healthSnapshot = null;
+let healthTimer = null;
+
+function renderHealthBar() {
+  const summary = $("health-summary");
+  if (!healthSnapshot) {
     $("status").replaceChildren(el("span", { class: "pill DOWN" }, el("span", { class: "dot" }), "console backend unreachable"));
-    $("health-summary").textContent = "Offline";
+    summary.className = "health-summary bad";
+    summary.textContent = "Console offline";
+    return;
+  }
+  const entries = Object.entries(healthSnapshot.services);
+  const up = entries.filter(([, s]) => s.status === "UP").length;
+  $("status").replaceChildren(...entries.map(([name, s]) =>
+    el("span", { class: `pill ${s.status}`, title: `${serviceLabel(name)}: ${s.status}` }, el("span", { class: "dot" }), name)));
+  summary.className = `health-summary${up < entries.length ? " bad" : ""}`;
+  summary.replaceChildren(el("b", {}, `${up}/${entries.length}`), up < entries.length ? " services healthy · details" : " services healthy");
+}
+
+function renderHealthDialog() {
+  const body = $("health-body");
+  if (!healthSnapshot) {
+    body.replaceChildren(el("div", { class: "svc-summary", data: { tone: "bad" }, style: "--tone:var(--bad)" },
+      "Console backend unreachable", el("span", {}, "The console server is not answering, so service health cannot be read.")));
+    $("health-checked").textContent = "Last check failed";
+    return;
+  }
+  const entries = Object.entries(healthSnapshot.services);
+  const down = entries.filter(([, s]) => s.status !== "UP");
+  const summary = down.length
+    ? el("div", { class: "svc-summary", style: "--tone:var(--bad)" },
+        `${down.length} of ${entries.length} services need attention`, el("span", {}, down.map(([n]) => serviceLabel(n)).join(", ")))
+    : el("div", { class: "svc-summary", style: "--tone:var(--ok)" }, `All ${entries.length} services are healthy`);
+
+  const rows = entries.map(([name, s]) => {
+    const [label, role, impact] = SERVICES[name] || [humanize(name), "", ""];
+    const slow = s.latencyMs >= 1000;
+    const failing = s.status !== "UP";
+    const item = el("li", { class: `svc ${s.status}` },
+      el("div", { class: "svc-row" }, el("span", { class: "dot" }),
+        el("span", { class: "name" }, el("b", {}, label), el("small", {}, role)),
+        el("span", { class: `lat${slow ? " slow" : ""}` }, `${s.latencyMs} ms`),
+        el("span", { class: "badge", data: { tone: tone(s.status) } }, humanize(s.status))));
+    if (failing) item.append(el("p", { class: "svc-note bad" }, [s.detail, impact].filter(Boolean).join(" — ")));
+    const components = Object.entries(s.components || {});
+    if (components.length) {
+      item.append(el("div", { class: "svc-chips" }, ...components.map(([c, state]) =>
+        el("span", { class: "chip", title: `${c}: ${state}` }, el("i", {}, c), state))));
+    }
+    return item;
+  });
+  body.replaceChildren(summary, el("ul", { class: "svc-list" }, ...rows));
+  $("health-checked").textContent = `Checked ${new Date(healthSnapshot.checkedAt).toLocaleTimeString()}`;
+}
+
+function announceHealthChanges(previous, current) {
+  if (!previous) return;
+  for (const [name, s] of Object.entries(current)) {
+    const before = previous[name] && previous[name].status;
+    if (before === "UP" && s.status !== "UP") {
+      log(`${serviceLabel(name)} is ${s.status}`, "err");
+      toast(`${serviceLabel(name)} is down`, s.detail || "Open the health indicator for details.");
+    } else if (before && before !== "UP" && s.status === "UP") {
+      log(`${serviceLabel(name)} recovered`, "ok");
+      toast(`${serviceLabel(name)} recovered`, "Back to healthy.", "ok");
+    }
   }
 }
+
+async function refreshStatus() {
+  const previous = healthSnapshot && healthSnapshot.services;
+  try {
+    const res = await fetch("/api/status/details");
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    healthSnapshot = await res.json();
+    announceHealthChanges(previous, healthSnapshot.services);
+  } catch {
+    healthSnapshot = null;
+  }
+  renderHealthBar();
+  if ($("health-dialog").open) renderHealthDialog();
+}
+
+function openHealth() {
+  const dialog = $("health-dialog");
+  renderHealthDialog();
+  dialog.showModal();
+  refreshStatus();
+  healthTimer = setInterval(refreshStatus, 3000);
+}
+function closeHealth() { $("health-dialog").close(); }
+$("health-summary").addEventListener("click", openHealth);
+$("health-close").addEventListener("click", closeHealth);
+$("health-refresh").addEventListener("click", refreshStatus);
+$("health-dialog").addEventListener("close", () => { clearInterval(healthTimer); healthTimer = null; });
+$("health-dialog").addEventListener("click", (event) => { if (event.target === event.currentTarget) closeHealth(); });
 
 function initDefaults() {
   const suffix = uid().slice(0, 6);
@@ -623,6 +800,7 @@ function track(claimId, { scroll = false } = {}) {
   lastSignature = "";
   auditOpen = new Set();
   auditTouched = false;
+  dossierOpen = null;
   prevModel = null;
   waitingFor = null;
   currentClaim = claimId || null;
@@ -881,6 +1059,162 @@ function stepStates(state, audit, risk, valuation) {
   return STEPS.map((_, i) => (i < current ? "done" : i === current ? "current" : "pending"));
 }
 
+// ---------- actuarial review dossier ----------
+const FLAG_INFO = {
+  HIGH_COVERAGE_UTILIZATION: ["High coverage use", "The claim is 85% or more of the policy's coverage limit.", "bad"],
+  MODERATE_COVERAGE_UTILIZATION: ["Moderate coverage use", "The claim is 50–85% of the policy's coverage limit.", "warn"],
+  NO_SUPPORTING_ATTACHMENTS: ["No supporting documents", "Nothing was attached to back up the claim.", "warn"],
+  CREDIBILITY_PRIOR_CLAIM_EXPERIENCE: ["Prior claim frequency", "Claims per exposure year, blended with the benchmark by credibility Z = n / (n + K), is above benchmark.", "warn"],
+  LOGNORMAL_TAIL_OUTLIER: ["Extreme severity", "The amount is in the extreme tail (z ≥ 2.0) of this claim type's log-normal severity distribution.", "bad"],
+  ELEVATED_LOGNORMAL_SEVERITY: ["Elevated severity", "The amount is in the top ~10% (z ≥ 1.28) of this claim type's log-normal severity distribution.", "warn"],
+  SEVERE_CLAIM_OUTLIER: ["Severity outlier", "The amount is at least 2× the average claim of this type.", "bad"],
+  ELEVATED_CLAIM_SEVERITY: ["Elevated severity", "The amount is at least 1.5× the average claim of this type.", "warn"],
+  LOW_DEDUCTIBLE_CUSHION: ["Thin deductible", "The deductible is under 5% of a high-utilization claim, so most of the loss passes to the insurer.", "warn"],
+  SEVERE_REPORTING_DELAY: ["Late reporting", "Reported 90 or more days after the incident. Late reports raise dispute and reserve uncertainty.", "bad"],
+  MODERATE_REPORTING_DELAY: ["Delayed reporting", "Reported 30 or more days after the incident.", "warn"],
+  EARLY_POLICY_LOSS: ["Early policy loss", "The loss happened within 30 days of the policy start, a classic anti-selection signal.", "bad"],
+  NEAR_EXPIRY_LOSS: ["Near-expiry loss", "The loss happened within 14 days of the policy expiring.", "warn"],
+};
+const SCORE_PARTS = [
+  ["base", "Base score"], ["utilization", "Coverage utilization"], ["attachments", "Missing attachments"],
+  ["experience", "Prior claim experience"], ["severity", "Severity & deductible"], ["timing", "Reporting & policy timing"],
+];
+
+const pct = (v, digits = 1) => { const n = number(v); return n === null ? null : `${(n * 100).toFixed(digits)}%`; };
+const fixed = (v, digits = 2) => { const n = number(v); return n === null ? null : n.toFixed(digits); };
+const years = (v) => { const n = number(v); return n === null ? null : `${n.toFixed(2)} yr`; };
+const days = (v) => { const n = number(v); return n === null ? null : `${n} day${n === 1 ? "" : "s"}`; };
+
+// Standard normal CDF (Abramowitz & Stegun 26.2.17), used to turn a log-normal z-score into a percentile.
+function normalCdf(z) {
+  const t = 1 / (1 + 0.2316419 * Math.abs(z));
+  const tail = 0.3989423 * Math.exp((-z * z) / 2) *
+    t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274))));
+  return z > 0 ? 1 - tail : tail;
+}
+function percentileText(z) {
+  const p = normalCdf(z) * 100;
+  if (p >= 99.5) return "above the 99th percentile";
+  if (p < 0.5) return "below the 1st percentile";
+  const n = Math.round(p), mod100 = n % 100, mod10 = n % 10;
+  const suffix = mod100 >= 11 && mod100 <= 13 ? "th" : mod10 === 1 ? "st" : mod10 === 2 ? "nd" : mod10 === 3 ? "rd" : "th";
+  return `${n}${suffix} percentile of this claim type`;
+}
+
+const dosSection = (title, ...content) => el("div", { class: "dos-sec" }, el("h4", {}, title), ...content);
+const factTile = (label, value, sub, wide = false) =>
+  el("div", { class: `fact${wide ? " wide" : ""}` }, el("small", {}, label), el("b", {}, value, sub ? el("span", { class: "sub" }, sub) : null));
+
+function riskLead(risk, parts) {
+  const drivers = parts.filter(([key, , pts]) => key !== "base" && pts > 0).sort((a, b) => b[2] - a[2]).slice(0, 2);
+  const lead = el("p", { class: "dos-lead" }, "Risk score ", el("b", {}, `${risk.riskScore}/100`), ` (${humanize(risk.riskTier)})`);
+  if (drivers.length) {
+    lead.append(", driven mainly by ", ...drivers.flatMap(([, label, pts], i) => [i ? " and " : "", el("b", {}, label.toLowerCase()), ` (+${pts})`]), ".");
+  } else {
+    lead.append(".");
+  }
+  return lead;
+}
+
+function flagsSection(risk) {
+  const flags = risk.riskFlags || [];
+  if (!flags.length) return dosSection("Why it was flagged", el("p", { class: "ev-note" }, "No individual risk flags were raised."));
+  return dosSection("Why it was flagged", el("ul", { class: "flag-list" }, ...flags.map((flag) => {
+    const [title, text, flagTone] = FLAG_INFO[flag] || [humanize(flag), "Raised by the risk model.", "warn"];
+    return el("li", { class: "flag", data: { tone: flagTone } }, el("b", {}, title), el("code", {}, flag), el("span", {}, text));
+  })));
+}
+
+function scoreBuildSection(risk, parts) {
+  if (!parts.length) return null;
+  const peak = Math.max(...parts.map((p) => p[2]), 1);
+  const rows = parts.map(([key, label, pts]) => el("div", { class: "build-row" },
+    el("span", { class: "lbl" }, label),
+    el("div", { class: "meter", role: "img", "aria-label": `${label}: ${pts} points` },
+      el("div", { style: `width:${(pts / peak) * 100}%;${key === "base" ? "background:var(--muted)" : ""}` })),
+    el("span", { class: `pts${pts ? "" : " zero"}` }, pts ? `+${pts}` : "0")));
+  rows.push(el("div", { class: "build-row total" }, el("span", { class: "lbl" }, "Total (capped at 100)"), el("span"), el("span", { class: "pts" }, String(risk.riskScore))));
+  return dosSection("Score build-up", el("div", { class: "build" }, ...rows));
+}
+
+function signalsSection(risk) {
+  const b = risk.scoreBreakdown || {};
+  const tiles = [];
+  const glm = pct(risk.glmRiskProbability);
+  if (glm) tiles.push(factTile("Adverse-outcome probability", glm, "Logistic (GLM) estimate across all risk factors"));
+  const z = fixed(risk.credibilityZ, 4);
+  if (z !== null && number(risk.credibilityZ) !== null) {
+    const k = fixed(b.credibility_k, 2);
+    tiles.push(factTile("Credibility Z", z, `Weight on this policyholder's own history${k ? ` (K = ${k})` : ""}`));
+  }
+  const sev = number(b.lognormal_severity_z);
+  if (sev !== null) tiles.push(factTile("Severity z-score", fixed(sev, 2), percentileText(sev)));
+  if (number(b.reporting_lag_days) !== null) tiles.push(factTile("Reporting lag", days(b.reporting_lag_days), "Incident to report"));
+  if (number(b.earned_exposure_years) !== null) tiles.push(factTile("Earned exposure", years(b.earned_exposure_years), "Policy time before the incident"));
+  return tiles.length ? dosSection("Actuarial signals", el("div", { class: "facts" }, ...tiles)) : null;
+}
+
+function reserveSection(valuation) {
+  if (!valuation) return dosSection("Reserve build-up", placeholder("Valuation is still in progress — this fills in when it completes."));
+  const rb = valuation.reserveBreakdown || {};
+  const cur = valuation.currency;
+  const total = number(valuation.recommendedReserve) ?? 0;
+  const parts = [
+    ["Case reserve (expected payout)", number(rb.caseReserve) ?? number(valuation.estimatedNetPayout)],
+    ["Development / IBNER margin", number(rb.ibnerReserve)],
+    ["ALAE (claim-specific expenses)", number(rb.alaeReserve)],
+    ["ULAE (overhead loading)", number(rb.ulaeReserve)],
+    ["Risk margin", number(rb.riskMargin)],
+  ].filter(([, amount]) => amount !== null && amount !== 0);
+  const adjustment = Math.round((total - parts.reduce((sum, p) => sum + p[1], 0)) * 100) / 100;
+  if (adjustment !== 0) parts.push(["Tier & credibility adjustment", adjustment]);
+
+  const positive = parts.filter(([, amount]) => amount > 0);
+  const sum = positive.reduce((s, p) => s + p[1], 0) || 1;
+  const stack = el("div", { class: "stack", role: "img", "aria-label": "Reserve composition" },
+    ...parts.map(([label, amount], i) => (amount > 0
+      ? el("i", { class: `s${i}`, title: `${label}: ${usd(amount, cur)}`, style: `width:${(amount / sum) * 100}%` })
+      : null)));
+  const rows = el("div", { class: "rrows" },
+    ...parts.map(([label, amount], i) => el("div", { class: "rrow" }, el("span", { class: `sw s${i}` }), el("span", { class: "lbl" }, label),
+      el("span", { class: "amt" }, usd(amount, cur)))),
+    el("div", { class: "rrow total" }, el("span", { class: "sw" }), el("span", { class: "lbl" }, "Recommended reserve"), el("span", { class: "amt" }, usd(total, cur))));
+
+  const tiles = [];
+  const ldf = number(rb.lossDevelopmentFactor);
+  if (ldf !== null) tiles.push(factTile("Loss development factor", `${ldf.toFixed(4)}×`, "Chain-ladder age-to-ultimate"));
+  const bf = number(rb.bfUltimate);
+  if (bf !== null && bf > 0) tiles.push(factTile("Bornhuetter-Ferguson ultimate", usd(bf, cur), "Case reserve + expected unreported development"));
+  const eff = number(rb.effectiveReserveFactor);
+  if (eff !== null) {
+    tiles.push(factTile("Effective reserve factor", `${eff.toFixed(4)}×`,
+      `Prior ${fixed(rb.priorReserveFactor, 2)}× blended with observed ${fixed(rb.observedReserveFactor, 2)}× at Z = ${fixed(valuation.credibilityZ, 4)}`));
+  }
+  const rate = number(rb.discountRate);
+  if (rate !== null && rate > 0) {
+    tiles.push(factTile("Discounted reserve (PV)", usd(rb.discountedReserve, cur), `${pct(rate)} over ${fixed(rb.settlementYears, 1)} yr to settle`));
+  }
+  if (number(rb.aggregateLimitRemaining) !== null) {
+    tiles.push(factTile("Aggregate limit remaining", usd(rb.aggregateLimitRemaining, cur), "Policy limit left after earlier claims"));
+  }
+  return dosSection("Reserve build-up", stack, rows, tiles.length ? el("div", { class: "facts", style: "margin-top:12px" }, ...tiles) : null);
+}
+
+function renderDossier(risk, valuation, review) {
+  const b = risk.scoreBreakdown || {};
+  const parts = SCORE_PARTS.map(([key, label]) => [key, label, number(b[key])]).filter((p) => p[2] !== null);
+  const sections = [riskLead(risk, parts), flagsSection(risk), scoreBuildSection(risk, parts), signalsSection(risk), reserveSection(valuation)];
+  const summary = el("summary", {},
+    el("span", { class: "dos-title" }, review ? "Review dossier" : "Actuarial breakdown",
+      el("small", {}, review ? "The evidence behind this decision — read before approving or rejecting" : "How the risk score and reserve were built")),
+    icon("chevron"));
+  const details = el("details", { class: `dossier${review ? " review" : ""}`, "aria-label": "Actuarial review dossier" },
+    summary, el("div", { class: "dos-inner" }, ...sections));
+  details.open = dossierOpen ?? review;
+  summary.addEventListener("click", () => { dossierOpen = !details.open; });
+  return details;
+}
+
 function render({ state, audit, risk, valuation, payout }, prev) {
   const first = !prev;
   const status = state.status;
@@ -961,7 +1295,7 @@ function render({ state, audit, risk, valuation, payout }, prev) {
     approve.addEventListener("click", decide("approve", approve));
     reject.addEventListener("click", decide("reject", reject));
     banner = el("div", { class: "banner" },
-      el("div", { class: "msg" }, el("b", {}, "Manual review required"), el("span", {}, "The risk score needs a decision before settlement can proceed.")),
+      el("div", { class: "msg" }, el("b", {}, "Manual review required"), el("span", {}, "Review the evidence below, then approve or reject to continue settlement.")),
       reason, el("div", { class: "btns" }, approve, reject));
   }
 
@@ -974,7 +1308,7 @@ function render({ state, audit, risk, valuation, payout }, prev) {
         el("div", { class: "score" }, scoreNode, el("span", {}, "/ 100")),
         el("div", { class: "meter", role: "img", "aria-label": `Risk score ${risk.riskScore} out of 100` },
           el("div", { style: `width:${animateMeter ? 0 : riskTarget}%`, ...(animateMeter ? { "data-w": String(riskTarget) } : {}) })),
-        kv([["Manual review", risk.requiresManualReview ? "Required" : "Not required"]]))
+        kv([["Manual review", risk.requiresManualReview ? "Required" : "Not required"], ["Adverse probability", pct(risk.glmRiskProbability)]]))
     : placeholder(failed ? "Not reached" : "Not scored yet"));
 
   const valuationPanel = panel("Valuation", null, valuation
@@ -996,8 +1330,9 @@ function render({ state, audit, risk, valuation, payout }, prev) {
   flashIfNew(payoutPanel, prev && prev.payout, payout);
   [claimPanel, riskPanel, valuationPanel, payoutPanel].forEach((p, i) => rise(p, 4 + i));
   if (banner) rise(banner, 3);
+  const dossier = risk ? rise(renderDossier(risk, valuation, status === "PENDING_MANUAL_REVIEW"), 3) : null;
 
-  $("claim-view").replaceChildren(hero, kpis, stepper, banner || "",
+  $("claim-view").replaceChildren(hero, kpis, stepper, banner || "", dossier || "",
     el("div", { class: "details" }, claimPanel, riskPanel, valuationPanel, payoutPanel),
     ...renderAudit(audit));
   document.querySelectorAll("#claim-view [data-count]").forEach(countUp);

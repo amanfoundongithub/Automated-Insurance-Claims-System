@@ -1,5 +1,8 @@
+import asyncio
 import logging
+import time
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 from pathlib import Path
 
 import httpx
@@ -35,21 +38,62 @@ async def health():
     return {"status": "UP", "service": settings.app_name}
 
 
+async def probe_backend(client: httpx.AsyncClient, name: str, base_url: str) -> dict:
+    """Checks one backend's health endpoint and reports state, latency and any failure detail."""
+    started = time.perf_counter()
+    state, detail, components = "DOWN", None, {}
+    try:
+        response = await client.get(f"{base_url}{settings.health_path(name)}", timeout=3)
+        body = response.json()
+        if not isinstance(body, dict):
+            detail = "Unexpected health response"
+        elif response.status_code == 200:
+            state = body.get("status", "UNKNOWN")
+        else:
+            detail = f"HTTP {response.status_code}"
+        if isinstance(body, dict) and isinstance(body.get("components"), dict):
+            components = {
+                component: value.get("status", "UNKNOWN")
+                for component, value in body["components"].items()
+                if isinstance(value, dict)
+            }
+    except httpx.TimeoutException:
+        detail = "Timed out after 3s"
+    except httpx.HTTPError as error:
+        detail = f"Unreachable ({type(error).__name__})"
+    except ValueError:
+        detail = "Invalid health response"
+    return {
+        "status": state,
+        "latencyMs": round((time.perf_counter() - started) * 1000),
+        "detail": detail,
+        "components": components,
+    }
+
+
+async def probe_all(request: Request) -> dict[str, dict]:
+    backends = settings.backends()
+    probes = await asyncio.gather(
+        *(probe_backend(request.app.state.http, name, url) for name, url in backends.items())
+    )
+    return dict(zip(backends, probes, strict=True))
+
+
 @app.get("/api/status")
 async def backend_status(request: Request):
     """Reports the health of every backend service so the UI can show it."""
-    result = {}
-    for name, base_url in settings.backends().items():
-        try:
-            response = await request.app.state.http.get(
-                f"{base_url}{settings.health_path(name)}", timeout=3
-            )
-            body = response.json()
-            result[name] = body.get("status", "UNKNOWN") if response.status_code == 200 else "DOWN"
-        except (httpx.HTTPError, ValueError):
-            result[name] = "DOWN"
+    result = {name: probe["status"] for name, probe in (await probe_all(request)).items()}
     logger.info("Backend status: %s", result)
     return result
+
+
+@app.get("/api/status/details")
+async def backend_status_details(request: Request):
+    """Per-service health with latency, failure reason and dependency components."""
+    return {
+        "checkedAt": datetime.now(timezone.utc).isoformat(),
+        "services": await probe_all(request),
+    }
 
 
 @app.api_route("/api/{service}/{path:path}", methods=["GET", "POST"])

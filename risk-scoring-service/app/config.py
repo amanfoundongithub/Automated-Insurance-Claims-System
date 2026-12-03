@@ -27,6 +27,14 @@ class Settings(BaseSettings):
     outbox_batch_size: int = 50
     outbox_max_retries: int = 5
 
+    # Actuarial scoring parameters
+    credibility_k: float = 10.0
+    benchmark_annual_frequency: float = 0.15
+    early_loss_days_threshold: int = 30
+    near_expiry_days_threshold: int = 14
+    reporting_delay_moderate_days: int = 30
+    reporting_delay_severe_days: int = 90
+
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
 

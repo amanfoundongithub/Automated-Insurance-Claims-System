@@ -28,11 +28,16 @@ class PolicyValidatedPayload(BaseModel):
     claimId: str
     policyId: str
     policyholderId: str
+    claimType: Optional[str] = None
     claimedAmount: Optional[Money] = None
     maxCoverageAmount: Optional[Money] = None
     deductibleAmount: Optional[Money] = None
     coPayRatio: Optional[Decimal] = None
     attachmentCount: int = 0
+    incidentOccurredAt: Optional[datetime] = None
+    reportedAt: Optional[datetime] = None
+    effectiveFrom: Optional[datetime] = None
+    effectiveTo: Optional[datetime] = None
     validatedAt: Optional[datetime] = None
 
 

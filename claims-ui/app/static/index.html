@@ -1,0 +1,1028 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Claims Console</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%236366f1'/%3E%3Cpath d='M16 6l8 3v6c0 5-3.4 8.6-8 11-4.6-2.4-8-6-8-11V9z' fill='none' stroke='white' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #090d1a;
+    --surface: #111830;
+    --surface-2: #172041;
+    --surface-3: #1e2a52;
+    --border: #243056;
+    --border-soft: #1a2445;
+    --text: #e8ecf8;
+    --text-2: #aab4d0;
+    --muted: #76839f;
+    --accent: #7c83ff;
+    --accent-2: #22d3ee;
+    --accent-ink: #0b0f26;
+    --ok: #34d399;
+    --warn: #fbbf24;
+    --bad: #fb7185;
+    --info: #60a5fa;
+    --radius: 14px;
+    --radius-sm: 9px;
+    --shadow: 0 1px 0 rgba(255,255,255,.03) inset, 0 12px 32px -16px rgba(0,0,0,.6);
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; min-height: 100vh; color: var(--text);
+    font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", system-ui, sans-serif;
+    font-feature-settings: "cv11", "ss01"; -webkit-font-smoothing: antialiased;
+    background:
+      radial-gradient(900px 500px at 8% -10%, rgba(124,131,255,.16), transparent 60%),
+      radial-gradient(700px 420px at 100% 0%, rgba(34,211,238,.10), transparent 60%),
+      var(--bg);
+    background-attachment: fixed;
+  }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  [hidden] { display: none !important; }
+  svg { display: block; }
+
+  /* ---------- top bar ---------- */
+  .topbar {
+    position: sticky; top: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    padding: 12px 28px; background: rgba(9,13,26,.72); backdrop-filter: blur(14px) saturate(1.4);
+    border-bottom: 1px solid var(--border-soft);
+  }
+  .brand { display: flex; align-items: center; gap: 12px; flex: none; }
+  .logo { width: 34px; height: 34px; flex: none; border-radius: 10px; display: grid; place-items: center;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #fff; box-shadow: 0 6px 18px -6px rgba(124,131,255,.7); }
+  .brand h1 { font-size: 15px; line-height: 1.2; margin: 0; font-weight: 650; letter-spacing: -.01em; }
+  .brand p { margin: 0; font-size: 12px; color: var(--muted); }
+  .health { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+  .health-summary { font-size: 12px; color: var(--text-2); padding: 4px 10px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border-soft); }
+  .health-summary b { color: var(--text); font-weight: 600; }
+  .pills { display: flex; gap: 6px; flex-wrap: wrap; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; font-size: 12px; color: var(--text-2);
+    border-radius: 999px; background: var(--surface); border: 1px solid var(--border-soft); text-transform: capitalize; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); flex: none; }
+  .pill.UP .dot { background: var(--ok); box-shadow: 0 0 0 3px rgba(52,211,153,.18); }
+  .pill.DOWN .dot { background: var(--bad); box-shadow: 0 0 0 3px rgba(251,113,133,.18); }
+
+  /* ---------- layout ---------- */
+  .layout { display: grid; grid-template-columns: 380px minmax(0, 1fr); gap: 20px; padding: 24px 28px 48px; max-width: 1360px; margin: 0 auto; align-items: start; }
+  .col { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+  .side { position: sticky; top: 76px; }
+  @media (max-width: 960px) { .layout { grid-template-columns: 1fr; padding: 16px; } .side { position: static; } .topbar { padding: 12px 16px; } }
+  @media (max-width: 720px) { .topbar { position: static; flex-direction: column; align-items: flex-start; } .health { justify-content: flex-start; } .brand h1 { white-space: nowrap; } }
+
+  .card { background: linear-gradient(180deg, var(--surface), #0f1630); border: 1px solid var(--border-soft); border-radius: var(--radius); box-shadow: var(--shadow); }
+  .card-head { display: flex; align-items: center; gap: 12px; padding: 16px 18px 0; }
+  .card-body { padding: 16px 18px 18px; }
+  .step-no { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; flex: none; font-size: 12px; font-weight: 700;
+    color: var(--accent); background: rgba(124,131,255,.14); border: 1px solid rgba(124,131,255,.35); }
+  .card-head h2 { margin: 0; font-size: 14px; font-weight: 650; letter-spacing: -.005em; }
+  .card-head p { margin: 0; font-size: 12px; color: var(--muted); }
+
+  /* ---------- form controls ---------- */
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .field { display: block; margin-bottom: 12px; min-width: 0; }
+  .field > span { display: block; margin-bottom: 5px; font-size: 12px; font-weight: 500; color: var(--text-2); }
+  input, select {
+    width: 100%; height: 36px; padding: 0 11px; font: inherit; color: var(--text); background: #0a1028;
+    border: 1px solid var(--border); border-radius: var(--radius-sm); transition: border-color .15s, box-shadow .15s, background .15s;
+  }
+  input::placeholder { color: var(--muted); }
+  input:hover, select:hover { border-color: #33427a; }
+  input:focus, select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(124,131,255,.22); }
+  select { appearance: none; padding-right: 30px;
+    background: #0a1028 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2376839f' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 11px center; }
+  .affix { position: relative; }
+  .affix i { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--muted); font-style: normal; pointer-events: none; }
+  .affix input { padding-left: 24px; }
+  .hint { margin: -6px 0 12px; font-size: 11.5px; color: var(--muted); }
+
+  button { font: inherit; cursor: pointer; border: 0; display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    height: 36px; padding: 0 16px; border-radius: var(--radius-sm); font-weight: 600; transition: transform .08s, filter .15s, background .15s, border-color .15s; }
+  button:active:not(:disabled) { transform: translateY(1px); }
+  button:disabled { opacity: .55; cursor: progress; }
+  .btn-primary { color: var(--accent-ink); background: linear-gradient(135deg, #9aa0ff, var(--accent)); box-shadow: 0 6px 16px -8px rgba(124,131,255,.9); }
+  .btn-primary:hover:not(:disabled) { filter: brightness(1.08); }
+  .btn-ghost { color: var(--text-2); background: var(--surface-2); border: 1px solid var(--border); }
+  .btn-ghost:hover:not(:disabled) { background: var(--surface-3); color: var(--text); }
+  .btn-ok { color: #04271a; background: var(--ok); }
+  .btn-bad { color: #2f0610; background: var(--bad); }
+  .btn-ok:hover:not(:disabled), .btn-bad:hover:not(:disabled) { filter: brightness(1.08); }
+  .btn-block { width: 100%; }
+  .btn-icon { width: 30px; height: 30px; padding: 0; color: var(--muted); background: transparent; border: 1px solid transparent; }
+  .btn-icon:hover { color: var(--text); background: var(--surface-2); border-color: var(--border); }
+  .spinner { width: 14px; height: 14px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: spin .7s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ---------- tracker ---------- */
+  .search { display: flex; gap: 8px; padding: 14px 18px; border-bottom: 1px solid var(--border-soft); }
+  .search .input-wrap { position: relative; flex: 1; }
+  .search .input-wrap svg { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+  .search input { padding-left: 34px; font-family: var(--mono); font-size: 13px; }
+  .empty { display: grid; justify-items: center; text-align: center; gap: 6px; padding: 56px 24px 64px; color: var(--muted); }
+  .empty svg { color: var(--accent); opacity: .85; margin-bottom: 8px; }
+  .empty h3 { margin: 0; color: var(--text); font-size: 15px; font-weight: 600; }
+  .empty p { margin: 0; max-width: 340px; }
+
+  .hero { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 18px 0; }
+  .hero-id { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .hero-id code { font: 12.5px var(--mono); color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .live { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; color: var(--muted); }
+  .live .dot { background: var(--ok); animation: pulse 1.8s ease-out infinite; }
+  .live.idle .dot { background: var(--muted); animation: none; }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(52,211,153,.5); } 100% { box-shadow: 0 0 0 8px rgba(52,211,153,0); } }
+
+  .badge { display: inline-flex; align-items: center; gap: 7px; padding: 3px 11px 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 650;
+    color: var(--tone, var(--text-2)); background: color-mix(in srgb, var(--tone, var(--muted)) 14%, transparent);
+    border: 1px solid color-mix(in srgb, var(--tone, var(--muted)) 38%, transparent); }
+  .badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .badge.lg { font-size: 13px; padding: 5px 13px 5px 11px; }
+  [data-tone="ok"] { --tone: var(--ok); } [data-tone="bad"] { --tone: var(--bad); }
+  [data-tone="warn"] { --tone: var(--warn); } [data-tone="info"] { --tone: var(--info); }
+
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; padding: 16px 18px 0; }
+  .kpi { padding: 12px 14px; border-radius: 11px; background: var(--surface-2); border: 1px solid var(--border-soft); }
+  .kpi small { display: block; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .kpi strong { display: block; margin-top: 2px; font-size: 20px; font-weight: 650; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  .kpi strong.dim { color: var(--muted); font-weight: 500; }
+  .kpi strong.void { color: var(--muted); font-weight: 500; text-decoration: line-through; text-decoration-thickness: 1.5px; }
+  .kpi-note { display: block; margin-top: 1px; font-size: 11px; color: var(--bad); }
+
+  .stepper { display: flex; padding: 22px 18px 6px; }
+  .stp { flex: 1; position: relative; display: grid; justify-items: center; gap: 8px; text-align: center; font-size: 12px; color: var(--muted); }
+  .stp:not(:last-child)::after { content: ""; position: absolute; top: 13px; left: calc(50% + 18px); right: calc(-50% + 18px); height: 2px; border-radius: 2px; background: var(--border); }
+  .stp.done:not(:last-child)::after { background: var(--ok); }
+  .stp .node { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700;
+    background: var(--surface-2); border: 2px solid var(--border); color: var(--muted); position: relative; z-index: 1; }
+  .stp.done { color: var(--text-2); } .stp.done .node { background: var(--ok); border-color: var(--ok); color: #04271a; }
+  .stp.current { color: var(--text); font-weight: 600; } .stp.current .node { border-color: var(--accent); color: var(--accent); background: rgba(124,131,255,.14); box-shadow: 0 0 0 5px rgba(124,131,255,.16); }
+  .stp.failed { color: var(--text); font-weight: 600; } .stp.failed .node { background: var(--bad); border-color: var(--bad); color: #2f0610; }
+
+  .banner { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 16px 18px 0; padding: 14px 16px; border-radius: 11px;
+    background: rgba(251,191,36,.08); border: 1px solid rgba(251,191,36,.32); }
+  .banner .msg { flex: 1 1 220px; }
+  .banner.bad { background: rgba(251,113,133,.08); border-color: rgba(251,113,133,.32); }
+  .banner.bad b { color: var(--bad); }
+  .banner b { display: block; color: var(--warn); }
+  .banner span { color: var(--text-2); font-size: 12.5px; }
+  .banner input { width: 220px; flex: 0 1 220px; }
+  .banner .btns { display: flex; gap: 8px; }
+
+  .details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 16px 18px 0; }
+  @media (max-width: 720px) { .details { grid-template-columns: 1fr; } }
+  .panel { padding: 14px 16px; border-radius: 11px; background: rgba(23,32,65,.55); border: 1px solid var(--border-soft); min-height: 150px; }
+  .panel-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; min-height: 26px; }
+  .panel-head h3 { margin: 0; font-size: 12px; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 7px 16px; margin: 0; }
+  dt { color: var(--muted); } dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  dd.mono { font: 12px var(--mono); color: var(--text-2); }
+  .placeholder { display: flex; align-items: center; gap: 8px; color: var(--muted); height: 80px; justify-content: center; }
+  .meter { height: 8px; border-radius: 99px; background: var(--surface-3); overflow: hidden; margin: 2px 0 12px; }
+  .meter > div { height: 100%; border-radius: 99px; background: var(--tone, var(--accent)); transition: width .5s ease; }
+  .score { display: flex; align-items: baseline; gap: 6px; margin-bottom: 8px; }
+  .score strong { font-size: 28px; letter-spacing: -.03em; font-weight: 650; }
+  .score span { color: var(--muted); }
+
+  .section-title { display: flex; align-items: center; justify-content: space-between; padding: 22px 18px 0; }
+  .section-title h3 { margin: 0; font-size: 12px; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .section-title h3 em { font-style: normal; margin-left: 6px; padding: 0 7px; border-radius: 99px; background: var(--surface-2); color: var(--text-2); letter-spacing: 0; }
+  .section-title .btns { display: flex; gap: 6px; }
+  .btn-sm { height: 28px; padding: 0 10px; font-size: 12px; }
+
+  .events { list-style: none; margin: 14px 18px 20px; padding: 0; display: grid; gap: 10px; }
+  .ev { position: relative; padding-left: 42px; }
+  .ev::before { content: ""; position: absolute; left: 13px; top: 36px; bottom: -12px; width: 2px; background: var(--border); }
+  .ev:last-child::before { display: none; }
+  .ev-node { position: absolute; left: 0; top: 9px; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; color: var(--tone);
+    background: color-mix(in srgb, var(--tone) 16%, var(--bg)); border: 2px solid var(--tone); }
+  .ev-node .dot { background: currentColor; width: 8px; height: 8px; }
+  .ev-card { border-radius: 12px; background: rgba(23,32,65,.55); border: 1px solid var(--border-soft); overflow: hidden; transition: border-color .15s, background .15s; }
+  .ev-card:hover { border-color: var(--border); }
+  .ev.open .ev-card { background: rgba(23,32,65,.85); border-color: color-mix(in srgb, var(--tone) 45%, var(--border)); }
+  .ev-toggle { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 14px; align-items: start; width: 100%; height: auto; padding: 12px 14px; border-radius: 0;
+    background: transparent; color: var(--text); font-weight: 400; text-align: left; justify-content: stretch; }
+  .ev-toggle:hover { background: rgba(255,255,255,.025); }
+  .ev-title { display: block; font-weight: 600; font-size: 14px; }
+  .ev-flow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; color: var(--muted); font-size: 12px; }
+  .st { padding: 1px 8px; border-radius: 99px; font-size: 11.5px; font-weight: 600; color: var(--tone); background: color-mix(in srgb, var(--tone) 13%, transparent);
+    border: 1px solid color-mix(in srgb, var(--tone) 32%, transparent); }
+  .ev-summary { grid-column: 1; margin-top: 2px; font-size: 12.5px; color: var(--text-2); }
+  .ev-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .ev-side { grid-column: 2; grid-row: 1 / span 3; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .ev-side svg { margin-top: 6px; transition: transform .2s; }
+  .ev.open .ev-side svg { transform: rotate(180deg); }
+  .ev-delta { color: var(--text-2); }
+  .ev-body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .22s ease; }
+  .ev.open .ev-body { grid-template-rows: 1fr; }
+  .ev-body > div { min-height: 0; overflow: hidden; visibility: hidden; transition: visibility .22s; }
+  .ev.open .ev-body > div { visibility: visible; }
+  .ev-inner { padding: 14px; border-top: 1px solid var(--border-soft); display: grid; gap: 14px; }
+  .ev-note { margin: 0; font-size: 13px; color: var(--text-2); overflow-wrap: anywhere; }
+  .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; }
+  .fact { padding: 8px 10px; border-radius: 9px; background: var(--bg); border: 1px solid var(--border-soft); min-width: 0; }
+  .fact small { display: block; font-size: 11px; color: var(--muted); letter-spacing: .04em; text-transform: uppercase; }
+  .fact b { display: block; margin-top: 1px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .fact.wide { grid-column: 1 / -1; }
+  .fact .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+  .tag { padding: 1px 8px; border-radius: 6px; font: 11px var(--mono); color: var(--warn); background: rgba(251,191,36,.1); border: 1px solid rgba(251,191,36,.28); }
+  .chip { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 1px 8px; border-radius: 6px; font: 11px var(--mono); color: var(--text-2); background: var(--bg); border: 1px solid var(--border-soft); }
+  .chip i { font-style: normal; color: var(--muted); margin-right: 5px; }
+  .meta { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 14px; font-size: 12px; }
+  .meta dt { color: var(--muted); } .meta dd { text-align: left; font: 11.5px var(--mono); color: var(--text-2); overflow-wrap: anywhere; }
+
+  /* ---------- activity log ---------- */
+  details.log > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; padding: 13px 18px; font-weight: 600; font-size: 13px; }
+  details.log > summary::-webkit-details-marker { display: none; }
+  details.log > summary .count { font-weight: 500; color: var(--muted); font-size: 12px; }
+  details.log[open] > summary svg { transform: rotate(180deg); }
+  details.log > summary svg { transition: transform .15s; color: var(--muted); }
+  #log { height: 180px; overflow: auto; margin: 0; padding: 12px 18px; background: #060a18; border-top: 1px solid var(--border-soft); border-radius: 0 0 var(--radius) var(--radius);
+    font: 12px/1.7 var(--mono); color: var(--text-2); }
+  #log div { white-space: pre-wrap; overflow-wrap: anywhere; } #log time { color: var(--muted); margin-right: 10px; }
+  #log .ok { color: var(--ok); } #log .err { color: var(--bad); }
+
+  /* ---------- motion ---------- */
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(16px); } }
+  @keyframes slideIn { from { opacity: 0; transform: translateX(-20px); } }
+  @keyframes shimmer { to { background-position: -200% 0; } }
+  @keyframes popNode { 0% { transform: scale(.3); } 60% { transform: scale(1.25); } 100% { transform: scale(1); } }
+  @keyframes growLine { from { transform: scaleX(0); } }
+  @keyframes pulseRing { 0% { box-shadow: 0 0 0 0 rgba(124,131,255,.55), 0 0 0 5px rgba(124,131,255,.16); } 100% { box-shadow: 0 0 0 14px rgba(124,131,255,0), 0 0 0 5px rgba(124,131,255,.16); } }
+  @keyframes flash { 0% { background-color: color-mix(in srgb, var(--accent) 38%, transparent); } }
+  @keyframes bump { 35% { transform: scale(1.14); box-shadow: 0 0 0 7px color-mix(in srgb, var(--tone, var(--accent)) 28%, transparent); } }
+  @keyframes glow { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--tone, var(--accent)) 65%, transparent); } 100% { box-shadow: 0 0 0 16px transparent; } }
+  @keyframes shake { 20%, 60% { transform: translateX(-7px); } 40%, 80% { transform: translateX(7px); } }
+  @keyframes trackRing { 0% { box-shadow: 0 0 0 0 rgba(124,131,255,.7), var(--shadow); } 100% { box-shadow: 0 0 0 16px rgba(124,131,255,0), var(--shadow); } }
+  @keyframes attn { 50% { box-shadow: 0 0 0 5px rgba(251,191,36,.16); } }
+  @keyframes confetti { to { transform: translate(var(--dx), var(--dy)) rotate(var(--rot)); opacity: 0; } }
+  @keyframes radar { from { transform: scale(.35); opacity: .9; } to { transform: scale(1.7); opacity: 0; } }
+  @keyframes tagLife { 0% { opacity: 0; transform: scale(.6); } 8% { opacity: 1; transform: scale(1); } 85% { opacity: 1; } 100% { opacity: 0; } }
+  @keyframes toastOut { to { opacity: 0; transform: translateX(16px); } }
+
+  .rise { animation: fadeUp .55s cubic-bezier(.2,.7,.2,1) backwards; animation-delay: calc(var(--i, 0) * 70ms); }
+  #tracker-card { scroll-margin-top: 84px; }
+  .flash-ring { animation: trackRing .9s ease-out; }
+  .hero { position: relative; }
+  .badge.bump { animation: bump .75s ease; }
+  .live.ping { color: var(--ok); }
+  .live.ping .dot { animation: pulse .7s ease-out 2; }
+  .kpi.flash, .panel.flash { animation: flash 1.3s ease-out; }
+  .kpi, .panel { transition: transform .18s ease, border-color .18s ease; }
+  .kpi:hover, .panel:hover { transform: translateY(-2px); border-color: var(--border); }
+  .meter > div { transition: width .9s cubic-bezier(.2,.8,.2,1); }
+
+  .stp.done:not(:last-child)::after { transform-origin: left center; }
+  .stp.anim .node { animation: popNode .5s cubic-bezier(.3,1.6,.5,1) backwards; animation-delay: calc(var(--i, 0) * 110ms); }
+  .stp.anim.done:not(:last-child)::after { animation: growLine .5s ease backwards; animation-delay: calc(var(--i, 0) * 110ms + 150ms); }
+  .stp.current .node { animation: pulseRing 1.8s ease-out infinite; }
+  .stp.current.anim .node { animation: popNode .5s cubic-bezier(.3,1.6,.5,1) backwards, pulseRing 1.8s ease-out .6s infinite; animation-delay: calc(var(--i, 0) * 110ms), calc(var(--i, 0) * 110ms + .6s); }
+
+  .banner:not(.bad) { animation: attn 2.4s ease-in-out infinite; }
+  .banner.shake { animation: shake .55s ease; }
+
+  .ev.fresh .ev-card { animation: slideIn .5s cubic-bezier(.2,.7,.2,1) backwards, glow 1.8s ease-out .25s; }
+  .ev.fresh .ev-node { animation: popNode .5s cubic-bezier(.3,1.6,.5,1) .15s backwards; }
+  .new-tag { margin-left: 8px; padding: 1px 7px; border-radius: 99px; font-size: 10px; font-weight: 700; letter-spacing: .08em; vertical-align: 1px;
+    color: var(--accent-ink); background: var(--accent); animation: tagLife 7s ease forwards; pointer-events: none; }
+
+  .skel-wrap { display: grid; gap: 14px; padding: 18px; }
+  .skel-head { display: flex; align-items: center; gap: 10px; }
+  .skel-head code { font: 12.5px var(--mono); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .skel-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .skel-row.two { grid-template-columns: repeat(2, 1fr); }
+  .skel { border-radius: 11px; background: linear-gradient(90deg, var(--surface-2) 25%, var(--surface-3) 50%, var(--surface-2) 75%); background-size: 200% 100%; animation: shimmer 1.3s linear infinite; }
+
+  .radar { position: relative; width: 56px; height: 56px; margin-bottom: 10px; display: grid; place-items: center; }
+  .radar::before, .radar::after, .radar i { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--accent); animation: radar 2s ease-out infinite; }
+  .radar::after { animation-delay: .66s; } .radar i { animation-delay: 1.33s; }
+  .radar b { width: 12px; height: 12px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 16px var(--accent); }
+
+  .fx { position: absolute; left: 64px; top: 50%; pointer-events: none; z-index: 5; }
+  .fx span { position: absolute; width: 7px; height: 11px; border-radius: 2px; background: var(--c); animation: confetti 1.3s cubic-bezier(.1,.7,.3,1) forwards; }
+
+  /* ---------- toasts ---------- */
+  #toasts { position: fixed; right: 20px; bottom: 20px; display: grid; gap: 10px; z-index: 50; }
+  .toast { max-width: 360px; padding: 12px 14px; border-radius: 11px; background: var(--surface-3); border: 1px solid var(--border); box-shadow: 0 16px 40px -12px rgba(0,0,0,.7);
+    border-left: 3px solid var(--tone, var(--accent)); animation: rise .2s ease-out; }
+  .toast b { display: block; font-size: 13px; } .toast span { font-size: 12.5px; color: var(--text-2); }
+  .toast.leave { animation: toastOut .3s ease forwards; }
+  @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="logo" aria-hidden="true">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.4 8.6-8 10-4.6-1.4-8-5-8-10V6z"/><path d="M8.5 12l2.5 2.5L16 9.5"/></svg>
+    </div>
+    <div><h1>Claims Console</h1><p>Event-driven claim lifecycle</p></div>
+  </div>
+  <div class="health">
+    <span class="health-summary" id="health-summary">Checking services…</span>
+    <div class="pills" id="status" aria-label="Service health"></div>
+  </div>
+</header>
+
+<main class="layout">
+  <div class="col side">
+    <section class="card" aria-labelledby="policy-title">
+      <div class="card-head"><span class="step-no">1</span><div><h2 id="policy-title">Policy</h2><p>Create or update the coverage a claim is checked against</p></div></div>
+      <form id="policy-form" class="card-body">
+        <div class="grid2">
+          <label class="field"><span>Policy ID</span><input name="policyId" required autocomplete="off"></label>
+          <label class="field"><span>Policyholder ID</span><input name="policyholderId" required autocomplete="off"></label>
+        </div>
+        <div class="grid2">
+          <label class="field"><span>Max coverage</span><div class="affix"><i>$</i><input name="maxCoverage" type="number" min="0" step="0.01" required></div></label>
+          <label class="field"><span>Deductible</span><div class="affix"><i>$</i><input name="deductible" type="number" min="0" step="0.01" required></div></label>
+        </div>
+        <div class="grid2">
+          <label class="field"><span>Co-pay ratio</span><input name="coPay" type="number" min="0" max="1" step="0.01" required></label>
+          <label class="field"><span>Status</span>
+            <select name="status"><option>ACTIVE</option><option>SUSPENDED</option><option>CANCELLED</option><option>EXPIRED</option></select>
+          </label>
+        </div>
+        <label class="field"><span>Eligible claim types</span><input name="types" required placeholder="AUTO, HOME" autocomplete="off"></label>
+        <button type="submit" class="btn-ghost btn-block">Save policy</button>
+      </form>
+    </section>
+
+    <section class="card" aria-labelledby="claim-title">
+      <div class="card-head"><span class="step-no">2</span><div><h2 id="claim-title">Submit claim</h2><p>Starts the pipeline and tracks it live</p></div></div>
+      <form id="claim-form" class="card-body">
+        <div class="grid2">
+          <label class="field"><span>Policy ID</span><input name="policyId" required autocomplete="off"></label>
+          <label class="field"><span>Policyholder ID</span><input name="policyholderId" required autocomplete="off"></label>
+        </div>
+        <div class="grid2">
+          <label class="field"><span>Claim type</span><input name="claimType" required autocomplete="off"></label>
+          <label class="field"><span>Claimed amount</span><div class="affix"><i>$</i><input name="amount" type="number" min="0.01" step="0.01" required></div></label>
+        </div>
+        <div class="grid2">
+          <label class="field"><span>Attachments</span><input name="attachments" type="number" min="0" max="10" value="0"></label>
+          <label class="field"><span>Description</span><input name="description" value="Submitted from the console" autocomplete="off"></label>
+        </div>
+        <p class="hint">Missing attachments and high coverage use raise the risk score.</p>
+        <button type="submit" class="btn-primary btn-block">Submit claim</button>
+      </form>
+    </section>
+  </div>
+
+  <div class="col">
+    <section class="card" id="tracker-card" aria-labelledby="tracker-title">
+      <h2 id="tracker-title" class="sr">Claim tracker</h2>
+      <form id="track-form" class="search">
+        <div class="input-wrap">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+          <input id="track-id" placeholder="Paste a claim ID, e.g. clm_…" aria-label="Claim ID" required autocomplete="off" spellcheck="false">
+        </div>
+        <button type="submit" class="btn-primary">Track</button>
+        <button type="button" class="btn-ghost" id="stop-track" hidden>Stop</button>
+      </form>
+      <div id="claim-view"></div>
+    </section>
+
+    <section class="card">
+      <details class="log">
+        <summary><span>Activity log <span class="count" id="log-count"></span></span>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></summary>
+        <pre id="log" aria-live="polite"></pre>
+      </details>
+    </section>
+  </div>
+</main>
+<div id="toasts" aria-live="assertive"></div>
+
+<script>
+const STEPS = [
+  ["Submitted", ["SUBMITTED", "POLICY_VALIDATION_PENDING"]],
+  ["Policy", ["POLICY_VALIDATED", "RISK_SCORING_PENDING"]],
+  ["Risk", ["RISK_SCORED", "PENDING_MANUAL_REVIEW", "VALUATION_PENDING"]],
+  ["Valuation", ["VALUATION_COMPLETED", "SETTLEMENT_PENDING"]],
+  ["Settled", ["APPROVED"]],
+];
+const POLL_MS = 2000;
+const TERMINAL = new Set(["APPROVED", "REJECTED", "POLICY_REJECTED"]);
+const ICONS = {
+  copy: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 012-2h10"/></svg>',
+  check: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  cross: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  empty: '<svg width="56" height="56" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M32 6l20 7v14c0 14-8.5 24-20 29C20.5 51 12 41 12 27V13z"/><path d="M23 31l6 6 12-13"/></svg>',
+  alert: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M12 6v8M12 18.5v.5"/></svg>',
+  chevron: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>',
+};
+
+let pollTimer = null;
+let lastSignature = "";
+let auditOpen = new Set();
+let auditTouched = false;
+let logLines = 0;
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+let currentClaim = null;
+let prevModel = null;
+let waitingFor = null;
+let trackStartedAt = 0;
+let renderCtx = { first: true, fresh: new Set() };
+
+const $ = (id) => document.getElementById(id);
+const el = (tag, attrs = {}, ...children) => {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") node.className = v;
+    else if (k === "data") for (const [dk, dv] of Object.entries(v)) node.dataset[dk] = dv;
+    else node.setAttribute(k, v);
+  }
+  for (const c of children) if (c !== null && c !== undefined && c !== false) node.append(c);
+  return node;
+};
+const icon = (name) => { const s = el("span", { style: "display:inline-grid" }); s.innerHTML = ICONS[name]; return s; };
+
+const humanize = (s) => (s ? s.charAt(0) + s.slice(1).toLowerCase().replaceAll("_", " ") : "");
+function tone(status) {
+  if (["APPROVED", "SETTLED", "LOW", "POLICY_VALIDATED", "VALUATION_COMPLETED", "RISK_SCORED"].includes(status)) return "ok";
+  if (["REJECTED", "POLICY_REJECTED", "FAILED", "HIGH"].includes(status)) return "bad";
+  if (["PENDING_MANUAL_REVIEW", "MEDIUM"].includes(status)) return "warn";
+  return "info";
+}
+const badge = (status, large = false) => el("span", { class: `badge${large ? " lg" : ""}`, data: { tone: tone(status) } }, humanize(status));
+
+const number = (v) => (v === undefined || v === null || v === "" || isNaN(Number(v)) ? null : Number(v));
+function usd(v, currency = "USD") {
+  const n = number(v);
+  return n === null ? null : new Intl.NumberFormat("en-US", { style: "currency", currency }).format(n);
+}
+const moneyObj = (m) => (m ? usd(m.amount, m.currency || "USD") : null);
+const when = (iso) => (iso ? new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "medium" }) : "");
+
+// Animates a number element from data-from to data-count, formatted like the static value.
+function countUp(node) {
+  const to = Number(node.dataset.count), from = Number(node.dataset.from || 0);
+  const fmt = node.dataset.kind === "usd" ? (v) => usd(v.toFixed(2), node.dataset.cur || "USD") : (v) => String(Math.round(v));
+  if (reduceMotion || from === to) { node.textContent = fmt(to); return; }
+  const started = performance.now(), duration = 850;
+  const step = (now) => {
+    const t = Math.min(1, (now - started) / duration);
+    node.textContent = fmt(from + (to - from) * (1 - Math.pow(1 - t, 3)));
+    if (t < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+function confetti(anchor) {
+  if (reduceMotion) return;
+  const colors = ["#34d399", "#7c83ff", "#22d3ee", "#fbbf24", "#fb7185"];
+  const box = el("div", { class: "fx", "aria-hidden": "true" });
+  for (let i = 0; i < 40; i++) {
+    const angle = (Math.PI * 2 * i) / 40 + Math.random() * 0.4, dist = 70 + Math.random() * 120;
+    const piece = el("span");
+    piece.style.cssText = `--dx:${Math.cos(angle) * dist}px;--dy:${Math.sin(angle) * dist - 30}px;--rot:${Math.random() * 720 - 360}deg;--c:${colors[i % colors.length]}`;
+    box.append(piece);
+  }
+  anchor.append(box);
+  setTimeout(() => box.remove(), 1600);
+}
+
+function log(message, level = "") {
+  const box = $("log");
+  box.append(el("div", { class: level }, el("time", {}, new Date().toLocaleTimeString()), message));
+  box.scrollTop = box.scrollHeight;
+  $("log-count").textContent = `· ${++logLines}`;
+}
+
+function toast(title, text, kind = "bad") {
+  const t = el("div", { class: "toast", data: { tone: kind }, role: "status" }, el("b", {}, title), el("span", {}, text));
+  $("toasts").append(t);
+  setTimeout(() => { t.classList.add("leave"); setTimeout(() => t.remove(), 300); }, 5500);
+}
+
+async function api(method, path, body, headers = {}, { quiet = false } = {}) {
+  const started = performance.now();
+  let response;
+  try {
+    response = await fetch(path, {
+      method,
+      headers: { "Content-Type": "application/json", ...headers },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch (error) {
+    log(`${method} ${path} failed: ${error.message}`, "err");
+    return { ok: false, status: 0, data: { error: "Console backend unreachable" } };
+  }
+  const text = await response.text();
+  let data = null;
+  try { data = text ? JSON.parse(text) : null; } catch { data = { raw: text }; }
+  if (!quiet) log(`${method} ${path} → ${response.status} (${Math.round(performance.now() - started)} ms)`, response.ok ? "ok" : "err");
+  return { ok: response.ok, status: response.status, data };
+}
+
+function errorText(res) {
+  const d = res.data || {};
+  return d.message || d.error || d.detail || `HTTP ${res.status}`;
+}
+
+function setBusy(button, busy) {
+  button.disabled = busy;
+  if (busy) { button.dataset.label = button.textContent; button.replaceChildren(el("span", { class: "spinner" }), "Working…"); }
+  else if (button.dataset.label) button.textContent = button.dataset.label;
+}
+
+const uid = () => crypto.randomUUID().replaceAll("-", "");
+
+async function refreshStatus() {
+  try {
+    const data = await (await fetch("/api/status")).json();
+    const entries = Object.entries(data);
+    const up = entries.filter(([, s]) => s === "UP").length;
+    $("status").replaceChildren(...entries.map(([name, state]) =>
+      el("span", { class: `pill ${state}`, title: `${name}: ${state}` }, el("span", { class: "dot" }), name)));
+    $("health-summary").replaceChildren(el("b", {}, `${up}/${entries.length}`), " services healthy");
+  } catch {
+    $("status").replaceChildren(el("span", { class: "pill DOWN" }, el("span", { class: "dot" }), "console backend unreachable"));
+    $("health-summary").textContent = "Offline";
+  }
+}
+
+function initDefaults() {
+  const suffix = uid().slice(0, 6);
+  const p = $("policy-form").elements, c = $("claim-form").elements;
+  p.policyId.value = `policy-${suffix}`;
+  p.policyholderId.value = `holder-${suffix}`;
+  p.maxCoverage.value = "10000"; p.deductible.value = "50"; p.coPay.value = "0.10";
+  p.types.value = "AUTO, HOME";
+  c.policyId.value = p.policyId.value;
+  c.policyholderId.value = p.policyholderId.value;
+  c.claimType.value = "AUTO"; c.amount.value = "1000";
+}
+
+$("policy-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const f = event.target.elements, button = event.submitter;
+  const now = Date.now(), day = 86400000;
+  const money = (v) => ({ amount: Number(v), currency: "USD" });
+  setBusy(button, true);
+  const res = await api("POST", "/api/policy/policies", {
+    policyId: f.policyId.value.trim(),
+    policyholderId: f.policyholderId.value.trim(),
+    status: f.status.value,
+    effectiveFrom: new Date(now - day).toISOString(),
+    effectiveTo: new Date(now + 365 * day).toISOString(),
+    eligibleClaimTypes: f.types.value.split(",").map((t) => t.trim()).filter(Boolean),
+    maxCoverageAmount: money(f.maxCoverage.value),
+    deductibleAmount: money(f.deductible.value),
+    coPayRatio: Number(f.coPay.value),
+  });
+  setBusy(button, false);
+  if (res.ok) {
+    const c = $("claim-form").elements;
+    c.policyId.value = f.policyId.value.trim(); c.policyholderId.value = f.policyholderId.value.trim();
+    toast("Policy saved", `${f.policyId.value.trim()} is ready for claims.`, "ok");
+  } else {
+    toast("Policy not saved", errorText(res));
+  }
+});
+
+$("claim-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const f = event.target.elements, button = event.submitter;
+  const attachments = Array.from({ length: Number(f.attachments.value) || 0 }, (_, i) => ({
+    documentId: `doc-${i + 1}`, docType: "PHOTO", uri: `https://example.invalid/doc-${i + 1}.jpg`,
+  }));
+  setBusy(button, true);
+  const res = await api("POST", "/api/ingestion/claims", {
+    policyId: f.policyId.value.trim(),
+    policyholderId: f.policyholderId.value.trim(),
+    claimType: f.claimType.value.trim(),
+    incidentOccurredAt: new Date(Date.now() - 60000).toISOString(),
+    claimedAmount: { amount: Number(f.amount.value), currency: "USD" },
+    incidentDetails: { source: "console", description: f.description.value },
+    attachments,
+  }, { "Idempotency-Key": `idem-${uid()}`, "X-Correlation-Id": `corr-${uid()}` });
+  setBusy(button, false);
+  if (res.ok) {
+    $("track-id").value = res.data.claimId;
+    track(res.data.claimId, { scroll: true });
+  } else {
+    toast("Claim not submitted", errorText(res));
+  }
+});
+
+$("track-form").addEventListener("submit", (event) => { event.preventDefault(); track($("track-id").value.trim(), { scroll: true }); });
+$("stop-track").addEventListener("click", () => { stopPolling(); log("Stopped tracking"); renderLive(); });
+$("tracker-card").addEventListener("animationend", (event) => {
+  if (event.target === event.currentTarget) event.currentTarget.classList.remove("flash-ring");
+});
+
+function stopPolling() { clearInterval(pollTimer); pollTimer = null; $("stop-track").hidden = true; }
+
+function track(claimId, { scroll = false } = {}) {
+  stopPolling();
+  lastSignature = "";
+  auditOpen = new Set();
+  auditTouched = false;
+  prevModel = null;
+  waitingFor = null;
+  currentClaim = claimId || null;
+  trackStartedAt = performance.now();
+  if (!claimId) return;
+  log(`Tracking ${claimId}`);
+  toast("Now tracking", claimId, "info");
+  renderLoading(claimId);
+  const card = $("tracker-card");
+  card.classList.remove("flash-ring");
+  void card.offsetWidth;
+  card.classList.add("flash-ring");
+  if (scroll) card.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+  $("stop-track").hidden = false;
+  const tick = () => loadClaim(claimId);
+  tick();
+  pollTimer = setInterval(tick, POLL_MS);
+}
+
+async function loadClaim(claimId) {
+  const enc = encodeURIComponent(claimId);
+  const quiet = { quiet: true };
+  const [state, audit, risk, valuation, payout] = await Promise.all([
+    api("GET", `/api/orchestrator/claims/${enc}`, undefined, {}, quiet),
+    api("GET", `/api/orchestrator/claims/${enc}/audit`, undefined, {}, quiet),
+    api("GET", `/api/risk/risk-scores/${enc}`, undefined, {}, quiet),
+    api("GET", `/api/valuation/valuations/${enc}`, undefined, {}, quiet),
+    api("GET", `/api/settlement/payouts/claims/${enc}`, undefined, {}, quiet),
+  ]);
+  if (claimId !== currentClaim) return;
+  if (!prevModel && !waitingFor) {
+    // Keep the loading skeleton on screen long enough to register as a new tracking session.
+    const remaining = 450 - (performance.now() - trackStartedAt);
+    if (remaining > 0) await new Promise((resolve) => setTimeout(resolve, remaining));
+    if (claimId !== currentClaim) return;
+  }
+  if (!state.ok) {
+    renderWaiting(claimId, state);
+    return;
+  }
+  const model = {
+    state: state.data,
+    audit: audit.ok ? audit.data : [],
+    risk: risk.ok ? risk.data : null,
+    valuation: valuation.ok ? valuation.data : null,
+    payout: payout.ok ? payout.data : null,
+  };
+  const signature = JSON.stringify(model);
+  if (signature !== lastSignature) {
+    const prev = prevModel;
+    if (!prev || prev.state.status !== model.state.status) {
+      log(`Claim ${claimId} → ${model.state.status}`, "ok");
+      if (prev) toast("Status update", humanize(model.state.status), tone(model.state.status));
+    } else if (model.audit.length > prev.audit.length) {
+      toast("New activity", eventTitle(model.audit[model.audit.length - 1].eventType), "info");
+    }
+    lastSignature = signature;
+    prevModel = model;
+    waitingFor = null;
+    render(model, prev);
+  }
+  if (TERMINAL.has(model.state.status) && (model.state.status !== "APPROVED" || model.payout)) {
+    stopPolling();
+    renderLive();
+  }
+}
+
+function renderLive() {
+  const live = document.querySelector(".live");
+  if (!live) return;
+  const active = pollTimer !== null;
+  live.classList.toggle("idle", !active);
+  live.lastChild.textContent = active ? "Live · refreshing every 2s" : "Up to date";
+}
+
+function pingLive() {
+  const live = document.querySelector(".live");
+  if (!live) return;
+  live.classList.add("ping");
+  live.lastChild.textContent = "Updated just now";
+  setTimeout(() => { live.classList.remove("ping"); renderLive(); }, 2200);
+}
+
+function renderLoading(claimId) {
+  const bar = (height) => el("div", { class: "skel", style: `height:${height}px` });
+  $("claim-view").replaceChildren(el("div", { class: "skel-wrap", "aria-busy": "true", "aria-label": "Loading claim" },
+    el("div", { class: "skel-head" }, el("span", { class: "badge lg", data: { tone: "info" } }, "Loading"), el("code", {}, claimId)),
+    el("div", { class: "skel-row" }, bar(64), bar(64), bar(64), bar(64)),
+    bar(54),
+    el("div", { class: "skel-row two" }, bar(150), bar(150))));
+}
+
+function renderWaiting(claimId, res) {
+  const missing = res.status === 404;
+  const key = `${claimId}:${missing}`;
+  if (waitingFor === key) return;
+  waitingFor = key;
+  $("claim-view").replaceChildren(el("div", { class: "empty waiting" },
+    missing ? el("div", { class: "radar" }, el("i"), el("b")) : icon("empty"),
+    el("h3", {}, missing ? "Waiting for the claim to arrive" : "Could not load the claim"),
+    el("p", {}, missing ? `${claimId} hasn't reached the orchestrator yet. This page keeps checking.` : errorText(res))));
+}
+
+function kv(pairs) {
+  const dl = el("dl");
+  for (const [k, v, mono] of pairs) {
+    if (v === undefined || v === null || v === "") continue;
+    dl.append(el("dt", {}, k), el("dd", { class: mono ? "mono" : "" }, String(v)));
+  }
+  return dl;
+}
+const placeholder = (text) => el("div", { class: "placeholder" }, el("span", { class: "dot" }), text);
+const panel = (title, headRight, content) =>
+  el("div", { class: "panel" }, el("div", { class: "panel-head" }, el("h3", {}, title), headRight || ""), content);
+
+const eventTitle = (type) => {
+  const words = (type || "Event").replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+};
+const factLabel = (key) => eventTitle(key);
+
+// Audit notes carry details as `key=value` pairs (e.g. "score=85, tier=HIGH, flags=[A, B]").
+function parseNote(note) {
+  const pattern = /([A-Za-z][A-Za-z0-9]*)=(\[[^\]]*\]|[^\s,()]+(?: [A-Z]{3}\b)?)/g;
+  const facts = [];
+  let first = -1, match;
+  while ((match = pattern.exec(note)) !== null) {
+    if (first < 0) first = match.index;
+    facts.push([match[1], match[2]]);
+  }
+  const lead = (first < 0 ? note : note.slice(0, first)).replace(/[\s:,-]+$/, "").replace(/\s+(for|to|by)$/i, "");
+  return { lead, facts };
+}
+
+function factValue(value) {
+  if (value.startsWith("[")) {
+    const tags = value.slice(1, -1).split(",").map((t) => t.trim()).filter(Boolean);
+    return { wide: true, node: el("div", { class: "tags" }, ...(tags.length ? tags.map((t) => el("span", { class: "tag" }, t)) : ["None"])) };
+  }
+  const amount = value.match(/^(-?[\d.]+) ([A-Z]{3})$/);
+  if (amount) return { node: usd(amount[1], amount[2]) };
+  if (value === "true" || value === "false") return { node: value === "true" ? "Yes" : "No" };
+  return { node: value };
+}
+
+function formatDelta(ms) {
+  if (ms < 1000) return "+<1s";
+  const s = Math.round(ms / 1000);
+  return s < 60 ? `+${s}s` : `+${Math.floor(s / 60)}m ${s % 60}s`;
+}
+
+function auditCard(a, index, all) {
+  const key = a.auditId || `${index}`;
+  const nodeTone = tone(a.newStatus);
+  const parsed = a.notes ? parseNote(a.notes) : { lead: "", facts: [] };
+  const summary = parsed.facts.length && parsed.lead ? parsed.lead : a.notes;
+  const changed = a.previousStatus && a.previousStatus !== a.newStatus;
+  const bodyId = `ev-body-${index}`;
+
+  const flow = el("div", { class: "ev-flow" },
+    changed ? el("span", { class: "st", data: { tone: tone(a.previousStatus) } }, humanize(a.previousStatus)) : null,
+    changed ? "→" : null,
+    el("span", { class: "st", data: { tone: nodeTone } }, humanize(a.newStatus)),
+    changed || !a.previousStatus ? null : "unchanged");
+
+  const highlights = parsed.facts.slice(0, 3);
+  const delta = index > 0 ? formatDelta(new Date(a.occurredAt) - new Date(all[index - 1].occurredAt)) : "start";
+  const side = el("span", { class: "ev-side" },
+    el("span", {}, new Date(a.occurredAt).toLocaleTimeString()),
+    el("span", { class: "ev-delta" }, delta),
+    icon("chevron"));
+
+  const fresh = renderCtx.fresh.has(key);
+  const toggle = el("button", { class: "ev-toggle", type: "button", "aria-controls": bodyId, "aria-expanded": "false" },
+    el("span", {}, el("span", { class: "ev-title" }, eventTitle(a.eventType), fresh ? el("span", { class: "new-tag" }, "NEW") : null), flow),
+    side,
+    summary ? el("span", { class: "ev-summary" }, summary) : null,
+    highlights.length ? el("span", { class: "ev-chips" }, ...highlights.map(([k, v]) => el("span", { class: "chip", title: `${factLabel(k)}: ${v}` }, el("i", {}, factLabel(k)), v))) : null);
+
+  const facts = parsed.facts.length
+    ? el("div", { class: "facts" }, ...parsed.facts.map(([k, v]) => {
+        const { node, wide } = factValue(v);
+        return el("div", { class: `fact${wide ? " wide" : ""}` }, el("small", {}, factLabel(k)), el("b", {}, node));
+      }))
+    : null;
+
+  const meta = el("dl", { class: "meta" });
+  for (const [label, value] of [["Event type", a.eventType], ["Event ID", a.eventId], ["Correlation", a.correlationId],
+    ["Caused by", a.causationId], ["Occurred", when(a.occurredAt)]]) {
+    if (value) meta.append(el("dt", {}, label), el("dd", {}, String(value)));
+  }
+
+  const item = el("li", { class: `ev${fresh ? " fresh" : ""}`, data: { tone: nodeTone, key } },
+    el("span", { class: "ev-node" }, nodeTone === "ok" ? icon("check") : nodeTone === "bad" ? icon("cross") : nodeTone === "warn" ? icon("alert") : el("span", { class: "dot" })),
+    el("div", { class: "ev-card" }, toggle,
+      el("div", { class: "ev-body", id: bodyId }, el("div", {},
+        el("div", { class: "ev-inner" }, a.notes ? el("p", { class: "ev-note" }, a.notes) : null, facts, meta)))));
+
+  const setOpen = (open) => {
+    item.classList.toggle("open", open);
+    toggle.setAttribute("aria-expanded", String(open));
+  };
+  setOpen(auditOpen.has(key));
+  if (renderCtx.first) { item.classList.add("rise"); item.style.setProperty("--i", String(9 + index)); }
+  toggle.addEventListener("click", () => {
+    auditTouched = true;
+    const open = !item.classList.contains("open");
+    open ? auditOpen.add(key) : auditOpen.delete(key);
+    setOpen(open);
+  });
+  return item;
+}
+
+function renderAudit(audit) {
+  const title = el("div", { class: "section-title" },
+    el("h3", {}, "Audit history", audit.length ? el("em", {}, String(audit.length)) : null));
+  if (renderCtx.first) { title.classList.add("rise"); title.style.setProperty("--i", "8"); }
+  if (!audit.length) return [title, el("div", { class: "tl-meta", style: "padding:12px 18px 20px;color:var(--muted)" }, "No audit entries yet")];
+
+  if (!auditTouched) auditOpen = new Set([audit[audit.length - 1].auditId || `${audit.length - 1}`]);
+  const list = el("ol", { class: "events", "aria-label": "Audit history" }, ...audit.map(auditCard));
+
+  const setAll = (open) => {
+    auditTouched = true;
+    list.querySelectorAll(".ev").forEach((item) => {
+      open ? auditOpen.add(item.dataset.key) : auditOpen.delete(item.dataset.key);
+      item.classList.toggle("open", open);
+      item.querySelector(".ev-toggle").setAttribute("aria-expanded", String(open));
+    });
+  };
+  const expand = el("button", { class: "btn-ghost btn-sm", type: "button" }, "Expand all");
+  const collapse = el("button", { class: "btn-ghost btn-sm", type: "button" }, "Collapse all");
+  expand.addEventListener("click", () => setAll(true));
+  collapse.addEventListener("click", () => setAll(false));
+  title.append(el("div", { class: "btns" }, expand, collapse));
+  return [title, list];
+}
+
+// Derives each step's state from what actually happened, not just the final status, so a
+// claim rejected in manual review does not look like it failed at an earlier step.
+function stepStates(state, audit, risk, valuation) {
+  const status = state.status;
+  if (status === "APPROVED") return STEPS.map(() => "done");
+  if (status === "REJECTED" || status === "POLICY_REJECTED") {
+    const events = new Set(audit.map((a) => a.eventType));
+    const done = [
+      true,
+      events.has("PolicyValidated") || Boolean(risk) || Boolean(valuation),
+      events.has("RiskScored") || Boolean(risk),
+      events.has("ValuationCompleted") || Boolean(valuation),
+    ];
+    const stoppedAt = done.indexOf(false) === -1 ? STEPS.length - 1 : done.indexOf(false);
+    return STEPS.map((_, i) => (i < stoppedAt ? "done" : i === stoppedAt ? "failed" : "pending"));
+  }
+  const current = STEPS.findIndex(([, statuses]) => statuses.includes(status));
+  return STEPS.map((_, i) => (i < current ? "done" : i === current ? "current" : "pending"));
+}
+
+function render({ state, audit, risk, valuation, payout }, prev) {
+  const first = !prev;
+  const status = state.status;
+  const failed = status === "REJECTED" || status === "POLICY_REJECTED";
+  const statusChanged = !first && prev.state.status !== status;
+  const states = stepStates(state, audit, risk, valuation);
+  const prevStates = first ? null : stepStates(prev.state, prev.audit, prev.risk, prev.valuation);
+
+  const keyOf = (a, i) => a.auditId || `${i}`;
+  const prevKeys = new Set(first ? [] : prev.audit.map(keyOf));
+  renderCtx = { first, fresh: new Set(first ? [] : audit.map(keyOf).filter((k) => !prevKeys.has(k))) };
+  // Entrance animation only on a claim's first render; later updates just highlight what changed.
+  const rise = (node, i) => { if (first) { node.classList.add("rise"); node.style.setProperty("--i", String(i)); } return node; };
+
+  const copy = el("button", { class: "btn-icon", type: "button", title: "Copy claim ID", "aria-label": "Copy claim ID" }, icon("copy"));
+  copy.addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(state.claimId); toast("Copied", state.claimId, "ok"); } catch { toast("Copy failed", "Clipboard is unavailable."); }
+  });
+  const statusBadge = badge(status, true);
+  if (statusChanged) statusBadge.classList.add("bump");
+  const hero = rise(el("div", { class: "hero" },
+    el("div", { class: "hero-id" }, statusBadge, el("code", {}, state.claimId), copy),
+    el("span", { class: "live" }, el("span", { class: "dot" }), "Live")), 0);
+
+  const net = valuation ? usd(valuation.estimatedNetPayout, valuation.currency) : null;
+  const reserve = valuation ? usd(valuation.recommendedReserve, valuation.currency) : null;
+  const numbers = (m) => (m ? {
+    claimed: number(m.state.claimedAmount && m.state.claimedAmount.amount),
+    net: number(m.valuation && m.valuation.estimatedNetPayout),
+    reserve: number(m.valuation && m.valuation.recommendedReserve),
+    risk: number(m.risk && m.risk.riskScore),
+  } : {});
+  const now = numbers({ state, valuation, risk }), before = numbers(prev);
+  const kpi = (index, label, value, voided, key, kind, currency) => {
+    const strong = el("strong", { class: !value ? "dim" : voided ? "void" : "" }, value || "—");
+    const node = el("div", { class: "kpi" }, el("small", {}, label), strong,
+      value && voided ? el("span", { class: "kpi-note" }, "Not paid out") : null);
+    if (value && now[key] !== null && now[key] !== undefined) {
+      Object.assign(strong.dataset, { count: now[key], from: before[key] ?? 0, kind, cur: currency || "USD" });
+      if (!first && before[key] !== now[key]) node.classList.add("flash");
+    }
+    return rise(node, index);
+  };
+  const kpis = el("div", { class: "kpis" },
+    kpi(1, "Claimed", moneyObj(state.claimedAmount), false, "claimed", "usd", state.claimedAmount && state.claimedAmount.currency),
+    kpi(2, payout ? "Net payout" : "Est. net payout", net, failed, "net", "usd", valuation && valuation.currency),
+    kpi(3, "Reserve", reserve, failed, "reserve", "usd", valuation && valuation.currency),
+    kpi(4, "Risk score", risk ? `${risk.riskScore}` : null, false, "risk", "int"));
+
+  const stepper = rise(el("ol", { class: "stepper", style: "list-style:none;margin:0", "aria-label": "Claim progress" }, ...STEPS.map(([name], i) => {
+    const s = states[i];
+    const content = s === "done" ? icon("check") : s === "failed" ? icon("cross") : String(i + 1);
+    const label = s === "failed" && i === STEPS.length - 1 ? "Rejected" : name;
+    const animate = first || prevStates[i] !== s;
+    return el("li", { class: `stp ${s === "pending" ? "" : s}${animate ? " anim" : ""}`, style: `--i:${first ? i : 0}`,
+      ...(s === "current" || s === "failed" ? { "aria-current": "step" } : {}) },
+      el("span", { class: "node" }, content), label);
+  })), 2);
+
+  let banner = null;
+  if (failed) {
+    const decision = [...audit].reverse().find((a) => a.newStatus === status);
+    banner = el("div", { class: `banner bad${statusChanged ? " shake" : ""}` },
+      el("div", { class: "msg" },
+        el("b", {}, status === "POLICY_REJECTED" ? "Policy validation failed" : "Claim rejected"),
+        el("span", {}, decision && decision.notes ? decision.notes : "No reason was recorded.")));
+  }
+  if (status === "PENDING_MANUAL_REVIEW") {
+    const reason = el("input", { placeholder: "Reason (optional)", "aria-label": "Review reason" });
+    const decide = (verb, button) => async () => {
+      setBusy(button, true);
+      const res = await api("POST", `/api/orchestrator/claims/${encodeURIComponent(state.claimId)}/${verb}`, { reason: reason.value || undefined });
+      if (!res.ok) { setBusy(button, false); toast(`Could not ${verb} claim`, errorText(res)); }
+      else { lastSignature = ""; loadClaim(state.claimId); }
+    };
+    const approve = el("button", { class: "btn-ok", type: "button" }, "Approve");
+    const reject = el("button", { class: "btn-bad", type: "button" }, "Reject");
+    approve.addEventListener("click", decide("approve", approve));
+    reject.addEventListener("click", decide("reject", reject));
+    banner = el("div", { class: "banner" },
+      el("div", { class: "msg" }, el("b", {}, "Manual review required"), el("span", {}, "The risk score needs a decision before settlement can proceed.")),
+      reason, el("div", { class: "btns" }, approve, reject));
+  }
+
+  const riskTarget = risk ? Math.min(100, Math.max(0, risk.riskScore)) : 0;
+  const animateMeter = Boolean(risk) && (first || !prev.risk);
+  const scoreNode = risk ? el("strong", {}, String(risk.riskScore)) : null;
+  if (scoreNode) Object.assign(scoreNode.dataset, { count: risk.riskScore, from: before.risk ?? 0, kind: "int" });
+  const riskPanel = panel("Risk", risk ? badge(risk.riskTier) : null, risk
+    ? el("div", { data: { tone: tone(risk.riskTier) } },
+        el("div", { class: "score" }, scoreNode, el("span", {}, "/ 100")),
+        el("div", { class: "meter", role: "img", "aria-label": `Risk score ${risk.riskScore} out of 100` },
+          el("div", { style: `width:${animateMeter ? 0 : riskTarget}%`, ...(animateMeter ? { "data-w": String(riskTarget) } : {}) })),
+        kv([["Manual review", risk.requiresManualReview ? "Required" : "Not required"]]))
+    : placeholder(failed ? "Not reached" : "Not scored yet"));
+
+  const valuationPanel = panel("Valuation", null, valuation
+    ? kv([["Eligible gross", usd(valuation.eligibleGrossAmount, valuation.currency)], ["Deductible", usd(valuation.deductibleAmount, valuation.currency)],
+        ["Co-pay deduction", usd(valuation.coPayDeductionAmount, valuation.currency)], ["Net payout", net], ["Recommended reserve", reserve]])
+    : placeholder(failed ? "Not reached" : "Not valued yet"));
+
+  const claimPanel = panel("Claim", null, kv([["Policy", state.policyId], ["Holder", state.policyholderId], ["Type", state.claimType],
+    ["Reported", when(state.reportedAt)], ["Last event", state.lastEventType], ["Correlation", state.correlationId, true]]));
+
+  const payoutPanel = panel("Payout", payout ? badge(payout.status) : null, payout
+    ? kv([["Amount", usd(payout.amount, payout.currency || "USD")], ["Reference", payout.providerReference, true],
+        ["Failure", payout.failureReason], ["Attempts", payout.attemptCount], ["Settled", when(payout.settledAt)]])
+    : placeholder(failed ? "No payout — claim was rejected" : "No payout yet"));
+
+  const flashIfNew = (node, hadData, hasData) => { if (!first && !hadData && hasData) node.classList.add("flash"); return node; };
+  flashIfNew(riskPanel, prev && prev.risk, risk);
+  flashIfNew(valuationPanel, prev && prev.valuation, valuation);
+  flashIfNew(payoutPanel, prev && prev.payout, payout);
+  [claimPanel, riskPanel, valuationPanel, payoutPanel].forEach((p, i) => rise(p, 4 + i));
+  if (banner) rise(banner, 3);
+
+  $("claim-view").replaceChildren(hero, kpis, stepper, banner || "",
+    el("div", { class: "details" }, claimPanel, riskPanel, valuationPanel, payoutPanel),
+    ...renderAudit(audit));
+  document.querySelectorAll("#claim-view [data-count]").forEach(countUp);
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    document.querySelectorAll("#claim-view [data-w]").forEach((bar) => { bar.style.width = `${bar.dataset.w}%`; });
+  }));
+  renderLive();
+  if (!first) pingLive();
+  if (statusChanged && status === "APPROVED") confetti(hero);
+}
+
+function renderEmpty() {
+  $("claim-view").replaceChildren(el("div", { class: "empty" },
+    icon("empty"),
+    el("h3", {}, "No claim selected"),
+    el("p", {}, "Save a policy, submit a claim, or paste a claim ID above to follow it through validation, risk scoring, valuation and settlement.")));
+}
+
+initDefaults();
+renderEmpty();
+refreshStatus();
+setInterval(refreshStatus, 10000);
+log("Console ready");
+const initialClaim = new URLSearchParams(location.search).get("claim");
+if (initialClaim) { $("track-id").value = initialClaim; track(initialClaim); }
+</script>
+</body>
+</html>

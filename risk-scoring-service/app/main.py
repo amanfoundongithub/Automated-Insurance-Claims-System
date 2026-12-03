@@ -10,6 +10,7 @@ from app.db import risk_scores_col
 from app.outbox_publisher import run_outbox_publisher
 
 logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
@@ -34,7 +35,9 @@ async def health():
 
 @app.get("/api/v1/risk-scores/{claim_id}")
 async def get_risk_score(claim_id: str):
+    logger.info("Fetching risk score for claimId=%s", claim_id)
     doc = await risk_scores_col.find_one({"_id": claim_id})
     if not doc:
+        logger.warning("Risk score not found for claimId=%s", claim_id)
         raise HTTPException(status_code=404, detail=f"Risk score not found for claim {claim_id}")
     return doc

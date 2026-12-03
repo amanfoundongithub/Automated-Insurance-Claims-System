@@ -9,6 +9,7 @@ import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,9 +26,8 @@ import com.claims_engine.ingestion.outbox.OutboxEventDocument;
 import com.claims_engine.ingestion.outbox.OutboxRepository;
 import com.claims_engine.ingestion.outbox.OutboxStatus;
 import com.claims_engine.ingestion.service.ClaimIngestionService;
-import com.mongodb.DuplicateKeyException;
 
-@Service 
+@Service
 public class ClaimIngestionServiceImpl implements ClaimIngestionService {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(ClaimIngestionServiceImpl.class);
@@ -78,6 +78,8 @@ public class ClaimIngestionServiceImpl implements ClaimIngestionService {
         var existingOpt = claimRepository.findByIdempotencyKey(idempotencyKey);
         if (existingOpt.isPresent()) {
             ClaimDocument existing = existingOpt.get();
+            LOGGER.info("Found existing claimId={} in database for idempotencyKey={}; refreshing Redis pointer",
+                    existing.getClaimId(), idempotencyKey);
             redisTemplate.opsForValue().set(redisKey, existing.getClaimId(), Duration.ofHours(idempotencyTtlHours));
             return toResponse(existing, null);
         }
@@ -139,8 +141,11 @@ public class ClaimIngestionServiceImpl implements ClaimIngestionService {
             ClaimDocument savedClaim = claimRepository.save(claim);
             outboxRepository.save(outboxEvent);
             redisTemplate.opsForValue().set(redisKey, savedClaim.getClaimId(), Duration.ofHours(idempotencyTtlHours));
+            LOGGER.info("Persisted claimId={} and outbox eventId={} (correlationId={})",
+                    savedClaim.getClaimId(), eventId, correlationId);
             return toResponse(savedClaim, eventId);
         } catch (DuplicateKeyException dup) {
+            LOGGER.warn("Concurrent duplicate submission for idempotencyKey={}; returning the winning claim", idempotencyKey);
             ClaimDocument existing = claimRepository.findByIdempotencyKey(idempotencyKey)
                     .orElseThrow(() -> dup);
             redisTemplate.opsForValue().set(redisKey, existing.getClaimId(), Duration.ofHours(idempotencyTtlHours));

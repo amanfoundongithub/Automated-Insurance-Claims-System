@@ -10,6 +10,7 @@ from app.db import valuations_col
 from app.outbox_publisher import run_outbox_publisher
 
 logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
@@ -34,7 +35,9 @@ async def health():
 
 @app.get("/api/v1/valuations/{claim_id}")
 async def get_valuation(claim_id: str):
+    logger.info("Fetching valuation for claimId=%s", claim_id)
     doc = await valuations_col.find_one({"_id": claim_id})
     if not doc:
+        logger.warning("Valuation not found for claimId=%s", claim_id)
         raise HTTPException(status_code=404, detail=f"Valuation not found for claim {claim_id}")
     return doc

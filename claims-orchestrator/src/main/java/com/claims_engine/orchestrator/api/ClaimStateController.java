@@ -7,6 +7,8 @@ import com.claims_engine.orchestrator.service.ClaimOrchestrationService;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -19,6 +21,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/v1/claims")
 public class ClaimStateController {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(ClaimStateController.class);
 
     private final ClaimLifecycleRepository lifecycleRepository;
     private final ClaimAuditLogRepository auditLogRepository;
@@ -38,6 +42,7 @@ public class ClaimStateController {
 
     @GetMapping("/{claimId}")
     public ResponseEntity<ClaimStateResponse> getClaimState(@PathVariable String claimId) {
+        LOGGER.info("Fetching lifecycle state for claimId={}", claimId);
         return lifecycleRepository.findById(claimId)
                 .map(doc -> ResponseEntity.ok(ClaimStateResponse.from(doc)))
                 .orElseThrow(() -> new NoSuchElementException("Claim not found: " + claimId));
@@ -45,6 +50,7 @@ public class ClaimStateController {
 
     @GetMapping("/{claimId}/audit")
     public ResponseEntity<List<AuditEntryResponse>> getClaimAudit(@PathVariable String claimId) {
+        LOGGER.info("Fetching audit history for claimId={}", claimId);
         if (!lifecycleRepository.existsById(claimId)) {
             throw new NoSuchElementException("Claim not found: " + claimId);
         }
@@ -60,6 +66,7 @@ public class ClaimStateController {
             @PathVariable String claimId,
             @RequestBody(required = false) ReviewDecisionRequest request
     ) {
+        LOGGER.info("Manual review decision requested: approve claimId={}", claimId);
         try {
             ClaimLifecycleDocument updated = orchestrationService.approveClaim(
                     claimId,
@@ -69,6 +76,7 @@ public class ClaimStateController {
         } catch (IllegalArgumentException ex) {
             throw new NoSuchElementException(ex.getMessage());
         } catch (IllegalStateException ex) {
+            LOGGER.warn("Review decision rejected for claimId={}: {}", claimId, ex.getMessage());
             return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", ex.getMessage()));
         }
     }
@@ -78,6 +86,7 @@ public class ClaimStateController {
             @PathVariable String claimId,
             @RequestBody(required = false) ReviewDecisionRequest request
     ) {
+        LOGGER.info("Manual review decision requested: reject claimId={}", claimId);
         try {
             ClaimLifecycleDocument updated = orchestrationService.rejectClaim(
                     claimId,
@@ -87,6 +96,7 @@ public class ClaimStateController {
         } catch (IllegalArgumentException ex) {
             throw new NoSuchElementException(ex.getMessage());
         } catch (IllegalStateException ex) {
+            LOGGER.warn("Review decision rejected for claimId={}: {}", claimId, ex.getMessage());
             return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", ex.getMessage()));
         }
     }

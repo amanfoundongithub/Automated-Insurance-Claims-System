@@ -1,6 +1,6 @@
 # Insurance Claims Processing & Settlement Platform
 
-An event-driven reference application that demonstrates an insurance claim lifecycle across six independently deployable services. The workflow covers claim intake, policy validation, heuristic risk scoring, payout valuation, manual review, and settlement.
+An event-driven reference application that demonstrates an insurance claim lifecycle across six backend services plus a web console. The workflow covers claim intake, policy validation, heuristic risk scoring, payout valuation, manual review, and settlement.
 
 The services use RabbitMQ for event delivery, MongoDB for persistence, and Redis for idempotency and event deduplication. The settlement gateway is simulated: this project does not initiate real payments.
 
@@ -41,6 +41,7 @@ flowchart LR
 | `valuation-reserve-service` | FastAPI / Python | `8085` | Calculates eligible payout and recommended reserve. |
 | `claims-orchestrator` | Spring Boot / Java | `8082` | Tracks claim lifecycle, audit history, review decisions, and settlement dispatch. |
 | `settlement-payout-service` | Spring Boot / Java | `8086` | Tracks payout state and audit history; uses a simulated payout gateway. |
+| `claims-ui` | FastAPI / Python | `8090` | Web console to create policies, submit claims, follow the lifecycle, and record review decisions. It proxies the backend APIs. |
 
 ## Reliability and traceability
 
@@ -99,6 +100,9 @@ risk-scoring-service/.venv/bin/python -m pip install -r risk-scoring-service/req
 
 python3 -m venv valuation-reserve-service/.venv
 valuation-reserve-service/.venv/bin/python -m pip install -r valuation-reserve-service/requirements.txt
+
+python3 -m venv claims-ui/.venv
+claims-ui/.venv/bin/python -m pip install -r claims-ui/requirements.txt
 ```
 
 From the repository root, run:
@@ -107,7 +111,15 @@ From the repository root, run:
 ./scripts/run-local-services.sh
 ```
 
-The script starts four Spring Boot services with Gradle and two FastAPI services with Uvicorn. It uses each service's `.venv` when available, or the interpreter specified by `PYTHON`. Press Ctrl+C to stop the services.
+The script starts four Spring Boot services with Gradle and three FastAPI services (risk scoring, valuation, and the UI) with Uvicorn. It uses each service's `.venv` when available, or the interpreter specified by `PYTHON`. Press Ctrl+C to stop the services.
+
+### Web console
+
+Once the services are running, open <http://localhost:8090>. The console shows backend health, lets you create a policy and submit a claim, then tracks the claim through policy validation, risk scoring, valuation, and settlement. Claims that need manual review can be approved or rejected from the tracker. Override backend URLs with `INGESTION_URL`, `ORCHESTRATOR_URL`, `POLICY_URL`, `RISK_URL`, `VALUATION_URL`, and `SETTLEMENT_URL`.
+
+### Logs
+
+All services log to stdout. The Java services log API requests, idempotency decisions, and lifecycle transitions with `claimId`, `eventId`, and `correlationId` where available; the Python services and the UI proxy log lookups and upstream calls. During the integration test, per-service logs are written to `integration-tests/logs/`.
 
 ## Containers and CI
 

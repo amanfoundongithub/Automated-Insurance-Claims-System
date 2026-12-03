@@ -85,6 +85,35 @@ class StatusTests(unittest.TestCase):
         self.assertEqual("UP", result["ingestion"])
         self.assertEqual("UP", result["valuation"])
 
+    def test_details_report_latency_failure_reason_and_components(self):
+        def handler(request: httpx.Request) -> httpx.Response:
+            if request.url.port == 8084:
+                raise httpx.ConnectError("refused", request=request)
+            if request.url.port == 8083:
+                return httpx.Response(503, json={"status": "DOWN"})
+            if request.url.port == 8082:
+                return httpx.Response(
+                    200,
+                    json={"status": "UP", "components": {"mongo": {"status": "UP"}, "rabbit": {"status": "DOWN"}}},
+                )
+            return httpx.Response(200, json={"status": "UP"})
+
+        client = make_client(handler)
+        self.addCleanup(client.__exit__, None, None, None)
+
+        body = client.get("/api/status/details").json()
+        services = body["services"]
+
+        self.assertIn("checkedAt", body)
+        self.assertEqual("DOWN", services["risk"]["status"])
+        self.assertIn("Unreachable", services["risk"]["detail"])
+        self.assertEqual("DOWN", services["policy"]["status"])
+        self.assertEqual("HTTP 503", services["policy"]["detail"])
+        self.assertEqual({"mongo": "UP", "rabbit": "DOWN"}, services["orchestrator"]["components"])
+        self.assertEqual("UP", services["valuation"]["status"])
+        self.assertIsNone(services["valuation"]["detail"])
+        self.assertIsInstance(services["valuation"]["latencyMs"], int)
+
     def test_serves_console_page(self):
         client = make_client(lambda request: httpx.Response(200))
         self.addCleanup(client.__exit__, None, None, None)

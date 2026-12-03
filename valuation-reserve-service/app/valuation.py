@@ -1,5 +1,6 @@
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, Optional
 
@@ -22,6 +23,17 @@ class ValuationBreakdown:
     effective_reserve_factor: Decimal
     baseline_reserve: Decimal
     credibility_reserve: Decimal
+    case_reserve: Decimal = ZERO
+    ibner_reserve: Decimal = ZERO
+    alae_reserve: Decimal = ZERO
+    ulae_reserve: Decimal = ZERO
+    risk_margin: Decimal = ZERO
+    loss_development_factor: Decimal = ONE
+    bf_ultimate: Decimal = ZERO
+    discounted_reserve: Decimal = ZERO
+    discount_rate: Decimal = ZERO
+    settlement_years: Decimal = ONE
+    aggregate_limit_remaining: Optional[Decimal] = None
 
 
 def _extract_money_amount(
@@ -49,6 +61,61 @@ def _extract_optional_decimal(doc: Optional[dict[str, Any]], *keys: str) -> Opti
             except Exception:
                 continue
     return None
+
+
+def _extract_datetime(doc: Optional[dict[str, Any]], *keys: str) -> Optional[datetime]:
+    if not isinstance(doc, dict):
+        return None
+    for key in keys:
+        val = doc.get(key)
+        if isinstance(val, datetime):
+            return val if val.tzinfo is not None else val.replace(tzinfo=timezone.utc)
+        if isinstance(val, str):
+            try:
+                parsed = datetime.fromisoformat(val.replace("Z", "+00:00"))
+                return parsed if parsed.tzinfo is not None else parsed.replace(tzinfo=timezone.utc)
+            except ValueError:
+                continue
+    return None
+
+
+def compute_bornhuetter_ferguson_ultimate(
+    case_reserve: Decimal,
+    prior_expected_ultimate: Decimal,
+    loss_development_factor: Decimal,
+) -> tuple[Decimal, Decimal]:
+    """
+    Bornhuetter-Ferguson (BF) reserving method:
+      unreported_share = 1 - (1 / LDF)
+      IBNER = prior_expected_ultimate * unreported_share
+      BF Ultimate = case_reserve + IBNER
+    Returns (bf_ultimate, ibner).
+    """
+    ldf = max(Decimal("1.0000"), loss_development_factor)
+    if ldf <= Decimal("1.0000") or case_reserve <= ZERO:
+        return case_reserve.quantize(TWO_DP, rounding=ROUND_HALF_UP), ZERO
+
+    unreported_share = ONE - (ONE / ldf)
+    ibner = (max(ZERO, prior_expected_ultimate) * unreported_share).quantize(
+        TWO_DP, rounding=ROUND_HALF_UP
+    )
+    bf_ultimate = (case_reserve + ibner).quantize(TWO_DP, rounding=ROUND_HALF_UP)
+    return bf_ultimate, ibner
+
+
+def compute_discounted_reserve(
+    nominal_reserve: Decimal,
+    discount_rate: Decimal,
+    settlement_years: Decimal,
+) -> Decimal:
+    """
+    IFRS 17 / Solvency II present value of future claim cashflows:
+      PV = Nominal * (1 + r)^(-t)
+    """
+    if nominal_reserve <= ZERO or discount_rate <= ZERO or settlement_years <= ZERO:
+        return nominal_reserve.quantize(TWO_DP, rounding=ROUND_HALF_UP)
+    factor = (Decimal("1") + discount_rate) ** (-settlement_years)
+    return (nominal_reserve * factor).quantize(TWO_DP, rounding=ROUND_HALF_UP)
 
 
 def compute_credibility_z(exposure_count: Decimal, credibility_k: Decimal) -> Decimal:
@@ -206,7 +273,24 @@ def calculate_valuation_details(
     if sub_limit_amt > ZERO:
         effective_gross_cap = min(effective_gross_cap, sub_limit_amt)
 
-    # 1. Cap gross claim at effective coverage / sub-limit
+    # Optional aggregate/annual policy limit erosion
+    agg_limit_amt, _ = _extract_money_amount(
+        policy_doc.get("aggregateLimitAmount") or policy_doc.get("annualLimitAmount")
+        if policy_doc
+        else None,
+        fallback=Decimal("0"),
+    )
+    aggregate_limit_remaining: Optional[Decimal] = None
+    if agg_limit_amt > ZERO:
+        prior_used = _extract_optional_decimal(
+            claim_doc, "priorPaidOrReservedAmount"
+        ) or _extract_optional_decimal(policy_doc, "priorPaidOrReservedAmount") or ZERO
+        aggregate_limit_remaining = max(ZERO, agg_limit_amt - max(ZERO, prior_used)).quantize(
+            TWO_DP, rounding=ROUND_HALF_UP
+        )
+        effective_gross_cap = min(effective_gross_cap, aggregate_limit_remaining)
+
+    # 1. Cap gross claim at effective coverage / sub-limit / remaining aggregate limit
     eligible_gross = min(claimed_amt, effective_gross_cap).quantize(TWO_DP, rounding=ROUND_HALF_UP)
 
     # 2. Subtract policy deductible (floored at 0)
@@ -256,13 +340,66 @@ def calculate_valuation_details(
     credibility_reserve = (net_payout * effective_factor).quantize(TWO_DP, rounding=ROUND_HALF_UP)
 
     # Use credibility_reserve when exposure > 0, otherwise keep exact baseline_reserve
-    final_reserve = credibility_reserve if exposure_n > ZERO else baseline_reserve
+    indemnity_reserve = credibility_reserve if exposure_n > ZERO else baseline_reserve
 
-    # Optional ULAE (Unallocated Loss Adjustment Expense) loading if configured (e.g. 0.03 = 3%)
-    ulae_rate = _extract_optional_decimal(policy_doc, "ulaeRate") or ZERO
+    # 6. Chain-Ladder LDF & Bornhuetter-Ferguson (BF) IBNER development
+    ldf = _extract_optional_decimal(
+        claim_doc, "lossDevelopmentFactor"
+    ) or _extract_optional_decimal(policy_doc, "lossDevelopmentFactor") or ONE
+    ldf = max(ONE, min(Decimal("3.00"), ldf)).quantize(FOUR_DP, rounding=ROUND_HALF_UP)
+
+    a_priori_ultimate = _extract_optional_decimal(
+        claim_doc, "aPrioriUltimateAmount"
+    ) or _extract_optional_decimal(policy_doc, "aPrioriUltimateAmount")
+    prior_expected_ultimate = (
+        max(ZERO, a_priori_ultimate) if a_priori_ultimate is not None else indemnity_reserve
+    )
+
+    bf_ultimate, bf_ibner = compute_bornhuetter_ferguson_ultimate(
+        net_payout, prior_expected_ultimate, ldf
+    )
+    if ldf > ONE:
+        indemnity_reserve = max(indemnity_reserve, bf_ultimate)
+
+    ibner_reserve = max(ZERO, indemnity_reserve - net_payout).quantize(TWO_DP, rounding=ROUND_HALF_UP)
+
+    # 7. ALAE (Allocated Loss Adjustment Expense), ULAE, and Risk Margin
+    alae_rate = _extract_optional_decimal(claim_doc, "alaeRate")
+    if alae_rate is None:
+        alae_rate = _extract_optional_decimal(policy_doc, "alaeRate") or ZERO
+    alae_rate = max(ZERO, min(Decimal("0.50"), alae_rate))
+    alae_amount = (indemnity_reserve * alae_rate).quantize(TWO_DP, rounding=ROUND_HALF_UP)
+
+    ulae_rate = _extract_optional_decimal(claim_doc, "ulaeRate")
+    if ulae_rate is None:
+        ulae_rate = _extract_optional_decimal(policy_doc, "ulaeRate") or ZERO
     ulae_rate = max(ZERO, min(Decimal("0.50"), ulae_rate))
-    ulae_amount = (final_reserve * ulae_rate).quantize(TWO_DP, rounding=ROUND_HALF_UP)
-    total_reserve = (final_reserve + ulae_amount).quantize(TWO_DP, rounding=ROUND_HALF_UP)
+    ulae_amount = (indemnity_reserve * ulae_rate).quantize(TWO_DP, rounding=ROUND_HALF_UP)
+
+    risk_margin_rate = _extract_optional_decimal(claim_doc, "riskMarginRate")
+    if risk_margin_rate is None:
+        risk_margin_rate = _extract_optional_decimal(policy_doc, "riskMarginRate") or ZERO
+    risk_margin_rate = max(ZERO, min(Decimal("0.50"), risk_margin_rate))
+    risk_margin_amount = (indemnity_reserve * risk_margin_rate).quantize(
+        TWO_DP, rounding=ROUND_HALF_UP
+    )
+
+    total_reserve = (
+        indemnity_reserve + alae_amount + ulae_amount + risk_margin_amount
+    ).quantize(TWO_DP, rounding=ROUND_HALF_UP)
+
+    # 8. Discounted Present Value Reserve (IFRS 17 / Solvency II)
+    discount_rate = _extract_optional_decimal(claim_doc, "discountRate")
+    if discount_rate is None:
+        discount_rate = _extract_optional_decimal(policy_doc, "discountRate") or ZERO
+    discount_rate = max(ZERO, min(Decimal("0.25"), discount_rate))
+
+    settlement_years = _extract_optional_decimal(claim_doc, "expectedSettlementYears")
+    if settlement_years is None:
+        settlement_years = _extract_optional_decimal(policy_doc, "expectedSettlementYears") or ONE
+    settlement_years = max(ZERO, min(Decimal("30"), settlement_years))
+
+    discounted_reserve = compute_discounted_reserve(total_reserve, discount_rate, settlement_years)
 
     breakdown = ValuationBreakdown(
         credibility_z=credibility_z,
@@ -272,6 +409,17 @@ def calculate_valuation_details(
         effective_reserve_factor=effective_factor,
         baseline_reserve=baseline_reserve,
         credibility_reserve=credibility_reserve,
+        case_reserve=net_payout,
+        ibner_reserve=ibner_reserve,
+        alae_reserve=alae_amount,
+        ulae_reserve=ulae_amount,
+        risk_margin=risk_margin_amount,
+        loss_development_factor=ldf,
+        bf_ultimate=bf_ultimate,
+        discounted_reserve=discounted_reserve,
+        discount_rate=discount_rate,
+        settlement_years=settlement_years,
+        aggregate_limit_remaining=aggregate_limit_remaining,
     )
 
     result = ValuationResult(

@@ -27,6 +27,14 @@ class Settings(BaseSettings):
     outbox_batch_size: int = 50
     outbox_max_retries: int = 5
 
+    # Actuarial reserving parameters
+    credibility_k: float = 10.0
+    default_ulae_rate: float = 0.0
+    default_alae_rate_manual_review: float = 0.0
+    discount_rate: float = 0.0
+    default_settlement_years: float = 1.0
+    risk_margin_rate: float = 0.0
+
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
 

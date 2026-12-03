@@ -1,7 +1,7 @@
 import unittest
 from decimal import Decimal
 
-from app.valuation import calculate_valuation
+from app.valuation import calculate_valuation, calculate_valuation_details
 
 
 class CalculateValuationTests(unittest.TestCase):
@@ -182,6 +182,50 @@ class CalculateValuationTests(unittest.TestCase):
         self.assertEqual(Decimal("10.01"), result.eligibleGrossAmount)
         self.assertEqual(Decimal("5.01"), result.coPayDeductionAmount)
         self.assertEqual(Decimal("5.00"), result.estimatedNetPayout)
+
+    def test_bornhuetter_ferguson_ldf_and_expense_loadings(self) -> None:
+        result, breakdown = calculate_valuation_details(
+            {
+                "claimedAmount": {"amount": "1000", "currency": "USD"},
+                "lossDevelopmentFactor": "1.25",
+                "aPrioriUltimateAmount": "1200",
+                "alaeRate": "0.05",
+                "ulaeRate": "0.03",
+                "riskMarginRate": "0.02",
+                "discountRate": "0.05",
+                "expectedSettlementYears": "2",
+            },
+            {"maxCoverageAmount": {"amount": "1000", "currency": "USD"}},
+            "LOW",
+        )
+
+        # BF Ultimate = 1000 + 1200 * (1 - 1/1.25) = 1000 + 240 = 1240.00
+        self.assertEqual(Decimal("1240.00"), breakdown.bf_ultimate)
+        self.assertEqual(Decimal("1000.00"), breakdown.case_reserve)
+        self.assertEqual(Decimal("240.00"), breakdown.ibner_reserve)
+        self.assertEqual(Decimal("62.00"), breakdown.alae_reserve)
+        self.assertEqual(Decimal("37.20"), breakdown.ulae_reserve)
+        self.assertEqual(Decimal("24.80"), breakdown.risk_margin)
+        self.assertEqual(Decimal("1364.00"), result.recommendedReserve)
+        # Discounted: 1364 / (1.05^2) = 1237.19
+        self.assertEqual(Decimal("1237.19"), breakdown.discounted_reserve)
+
+    def test_aggregate_policy_limit_erosion_caps_eligible_gross(self) -> None:
+        result, breakdown = calculate_valuation_details(
+            {
+                "claimedAmount": {"amount": "500", "currency": "USD"},
+                "priorPaidOrReservedAmount": "700",
+            },
+            {
+                "maxCoverageAmount": {"amount": "600", "currency": "USD"},
+                "aggregateLimitAmount": {"amount": "1000", "currency": "USD"},
+            },
+            "LOW",
+        )
+
+        self.assertEqual(Decimal("300.00"), breakdown.aggregate_limit_remaining)
+        self.assertEqual(Decimal("300.00"), result.eligibleGrossAmount)
+        self.assertEqual(Decimal("300.00"), result.estimatedNetPayout)
 
 
 if __name__ == "__main__":

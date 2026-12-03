@@ -14,6 +14,7 @@ outbox_events_col = db["valuation_outbox_events"]
 # Read collections from upstream services
 claims_col = db["claims"]
 policies_col = db["policies"]
+claim_lifecycle_col = db["claim_lifecycle"]
 
 redis_client = aioredis.Redis(
     host=settings.redis_host,

@@ -68,14 +68,17 @@ async def _load_prior_experience(
     policy_id: str | None,
     policyholder_id: str | None,
     claim_type: str | None,
-) -> tuple[int, int, Decimal | None]:
+) -> tuple[int, int, Decimal | None, list[Decimal], dict[str, list[Decimal]]]:
     """
-    Returns (prior_claim_count, prior_adverse_count, baseline_claim_amount)
-    from historical records without failing scoring if history is empty or unavailable.
+    Returns (prior_claim_count, prior_adverse_count, baseline_claim_amount,
+    type_amounts, grouped_amounts_by_type) from historical records without
+    failing scoring if history is empty or unavailable.
     """
     prior_claim_count = 0
     prior_adverse_count = 0
     baseline_claim_amount: Decimal | None = None
+    type_amounts: list[Decimal] = []
+    grouped_amounts: dict[str, list[Decimal]] = {}
 
     try:
         history_filter: dict[str, Any] = {"_id": {"$ne": claim_id}}
@@ -108,21 +111,36 @@ async def _load_prior_experience(
             type_cursor = claims_col.find(
                 {"_id": {"$ne": claim_id}, "claimType": claim_type}
             ).limit(100)
-            amounts: list[Decimal] = []
             async for doc in type_cursor:
                 if isinstance(doc, dict):
                     money = _extract_money(doc.get("claimedAmount"))
                     if money is not None and money.amount > ZERO:
-                        amounts.append(money.amount)
-            if amounts:
-                baseline_claim_amount = sum(amounts, ZERO) / Decimal(len(amounts))
+                        type_amounts.append(money.amount)
+            if type_amounts:
+                baseline_claim_amount = sum(type_amounts, ZERO) / Decimal(len(type_amounts))
+
+        # Gather grouped amounts by claimType for empirical Bühlmann-Straub K = EPV / VHM
+        portfolio_cursor = claims_col.find({"_id": {"$ne": claim_id}}).limit(200)
+        async for doc in portfolio_cursor:
+            if not isinstance(doc, dict):
+                continue
+            ctype = doc.get("claimType")
+            money = _extract_money(doc.get("claimedAmount"))
+            if ctype and money is not None and money.amount >= ZERO:
+                grouped_amounts.setdefault(str(ctype), []).append(money.amount)
 
     except Exception as exc:
         logger.warning(
             "Historical experience lookup failed for claimId=%s: %s", claim_id, exc
         )
 
-    return prior_claim_count, prior_adverse_count, baseline_claim_amount
+    return (
+        prior_claim_count,
+        prior_adverse_count,
+        baseline_claim_amount,
+        type_amounts,
+        grouped_amounts,
+    )
 
 
 async def process_policy_validated(raw_body: bytes) -> None:
@@ -178,7 +196,29 @@ async def process_policy_validated(raw_body: bytes) -> None:
         getattr(payload, "claimType", None)
         or (claim_doc.get("claimType") if isinstance(claim_doc, dict) else None)
     )
-    prior_claim_count, prior_adverse_count, baseline_claim_amount = await _load_prior_experience(
+    if claim_type and getattr(payload, "claimType", None) is None:
+        updates["claimType"] = claim_type
+
+    if getattr(payload, "incidentOccurredAt", None) is None and isinstance(claim_doc, dict):
+        if claim_doc.get("incidentOccurredAt") is not None:
+            updates["incidentOccurredAt"] = claim_doc["incidentOccurredAt"]
+    if getattr(payload, "reportedAt", None) is None and isinstance(claim_doc, dict):
+        if claim_doc.get("reportedAt") is not None:
+            updates["reportedAt"] = claim_doc["reportedAt"]
+    if getattr(payload, "effectiveFrom", None) is None and isinstance(policy_doc, dict):
+        if policy_doc.get("effectiveFrom") is not None:
+            updates["effectiveFrom"] = policy_doc["effectiveFrom"]
+    if getattr(payload, "effectiveTo", None) is None and isinstance(policy_doc, dict):
+        if policy_doc.get("effectiveTo") is not None:
+            updates["effectiveTo"] = policy_doc["effectiveTo"]
+
+    (
+        prior_claim_count,
+        prior_adverse_count,
+        baseline_claim_amount,
+        type_amounts,
+        grouped_amounts,
+    ) = await _load_prior_experience(
         claim_id=claim_id,
         policy_id=payload.policyId,
         policyholder_id=payload.policyholderId,
@@ -186,11 +226,18 @@ async def process_policy_validated(raw_body: bytes) -> None:
     )
 
     configured_k = _to_decimal(getattr(settings, "credibility_k", None)) or Decimal("10")
+    configured_freq = _to_decimal(getattr(settings, "benchmark_annual_frequency", None))
     updates["priorClaimCount"] = prior_claim_count
     updates["priorAdverseCount"] = prior_adverse_count
     updates["credibilityK"] = configured_k
+    if configured_freq is not None and configured_freq > ZERO:
+        updates["benchmarkAnnualFrequency"] = configured_freq
     if baseline_claim_amount is not None:
         updates["baselineClaimAmount"] = baseline_claim_amount
+    if type_amounts:
+        updates["historicalClaimAmounts"] = type_amounts
+    if grouped_amounts:
+        updates["historicalAmountsByGroup"] = grouped_amounts
 
     scoring_payload = payload.model_copy(update=updates) if updates else payload
     assessment = evaluate_risk(scoring_payload)
@@ -213,6 +260,7 @@ async def process_policy_validated(raw_body: bytes) -> None:
         "riskFlags": flags,
         "requiresManualReview": manual_review,
         "credibilityZ": str(assessment.credibility_z),
+        "glmRiskProbability": str(assessment.glm_risk_probability),
         "scoreBreakdown": {
             k: str(v) if isinstance(v, Decimal) else v
             for k, v in assessment.breakdown.items()

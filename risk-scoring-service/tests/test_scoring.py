@@ -1,8 +1,9 @@
+from datetime import datetime, timedelta, timezone
 import unittest
 from decimal import Decimal
 
 from app.models import Money, PolicyValidatedPayload
-from app.scoring import compute_risk_score
+from app.scoring import compute_risk_score, evaluate_risk
 
 
 def make_payload(
@@ -134,6 +135,85 @@ class ComputeRiskScoreTests(unittest.TestCase):
         self.assertEqual("MEDIUM", tier)
         self.assertIn("LOW_DEDUCTIBLE_CUSHION", flags)
         self.assertTrue(manual_review)
+
+    def test_reporting_lag_and_early_policy_loss_add_timing_flags(self) -> None:
+        effective_from = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        incident_at = effective_from + timedelta(days=10)
+        reported_at = incident_at + timedelta(days=95)
+        payload = PolicyValidatedPayload(
+            claimId="claim-1",
+            policyId="policy-1",
+            policyholderId="holder-1",
+            claimedAmount=Money(amount=Decimal("200"), currency="USD"),
+            maxCoverageAmount=Money(amount=Decimal("1000"), currency="USD"),
+            attachmentCount=1,
+            incidentOccurredAt=incident_at,
+            reportedAt=reported_at,
+            effectiveFrom=effective_from,
+            effectiveTo=effective_from + timedelta(days=365),
+        )
+
+        assessment = evaluate_risk(payload)
+
+        self.assertIn("SEVERE_REPORTING_DELAY", assessment.flags)
+        self.assertIn("EARLY_POLICY_LOSS", assessment.flags)
+        self.assertEqual(22, assessment.breakdown["timing"])
+        self.assertEqual(37, assessment.score)
+        self.assertGreater(assessment.glm_risk_probability, Decimal("0.15"))
+
+    def test_near_expiry_loss_adds_timing_flag(self) -> None:
+        effective_from = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        effective_to = effective_from + timedelta(days=365)
+        incident_at = effective_to - timedelta(days=5)
+        payload = PolicyValidatedPayload(
+            claimId="claim-1",
+            policyId="policy-1",
+            policyholderId="holder-1",
+            claimedAmount=Money(amount=Decimal("200"), currency="USD"),
+            maxCoverageAmount=Money(amount=Decimal("1000"), currency="USD"),
+            attachmentCount=1,
+            incidentOccurredAt=incident_at,
+            reportedAt=incident_at + timedelta(days=2),
+            effectiveFrom=effective_from,
+            effectiveTo=effective_to,
+        )
+
+        assessment = evaluate_risk(payload)
+
+        self.assertIn("NEAR_EXPIRY_LOSS", assessment.flags)
+        self.assertEqual(6, assessment.breakdown["timing"])
+
+    def test_lognormal_tail_severity_outlier_adds_flag_and_z_score(self) -> None:
+        payload = make_payload("1000", "2000", 1)
+        payload_with_hist = payload.model_copy(
+            update={"historicalClaimAmounts": [Decimal("100"), Decimal("110"), Decimal("120"), Decimal("130")]}
+        )
+
+        assessment = evaluate_risk(payload_with_hist)
+
+        self.assertIn("LOGNORMAL_TAIL_OUTLIER", assessment.flags)
+        self.assertEqual(15, assessment.breakdown["severity"])
+        self.assertGreater(assessment.breakdown["lognormal_severity_z"], Decimal("2.0"))
+
+    def test_exposure_normalized_frequency_uses_earned_exposure_and_credibility(self) -> None:
+        effective_from = datetime(2025, 1, 1, tzinfo=timezone.utc)
+        incident_at = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        payload = PolicyValidatedPayload(
+            claimId="claim-1",
+            policyId="policy-1",
+            policyholderId="holder-1",
+            claimedAmount=Money(amount=Decimal("100"), currency="USD"),
+            maxCoverageAmount=Money(amount=Decimal("1000"), currency="USD"),
+            attachmentCount=1,
+            incidentOccurredAt=incident_at,
+            effectiveFrom=effective_from,
+        ).model_copy(update={"priorClaimCount": 5, "credibilityK": Decimal("5")})
+
+        assessment = evaluate_risk(payload)
+
+        self.assertIn("CREDIBILITY_PRIOR_CLAIM_EXPERIENCE", assessment.flags)
+        self.assertEqual(Decimal("0.5000"), assessment.credibility_z)
+        self.assertGreater(assessment.breakdown["experience"], 0)
 
 
 if __name__ == "__main__":
